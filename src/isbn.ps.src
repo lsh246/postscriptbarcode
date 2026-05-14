@@ -65,6 +65,37 @@ begin
     (isbntextgaps)        /text2gaps
 >> readonly def
 
+/isbn.stripean {  % stripxpos stripypos strippable font textsize
+    5 dict begin
+    /textsize exch def
+    /font exch def
+    /strippable exch def
+    /stripypos exch def
+    /stripxpos exch def
+    /trilength 22 def
+    /eantrixdiff 17 def
+    /eantriydiff 25 def
+    /triypos stripypos eantriydiff sub def
+    /eanxpos stripxpos 2 mul def
+    /trixpos eanxpos eantrixdiff sub def
+    /trilengthdivtwo trilength 2 div def
+    /difftriy 1.73 trilength mul 2 div def
+    trixpos triypos moveto
+    trixpos trilength add triypos lineto
+    trixpos trilengthdivtwo add triypos difftriy add lineto
+    trixpos triypos lineto
+    1 setlinewidth stroke
+    strippable {
+        font findfont textsize scalefont setfont
+        trixpos trilengthdivtwo add 3 sub triypos trilengthdivtwo add 7 sub moveto
+        (S) show
+    } if
+    font findfont textsize 6 add scalefont setfont
+    eanxpos stripypos moveto
+    90 rotate (EAN) show
+    end
+} bind def
+
 /isbn {
 
     32 dict begin
@@ -93,6 +124,15 @@ begin
     /xmax -1.0 def
     /hnom -1.0 def
     /modunit 1 def
+    /dualnumber false def
+    /isbn13above10 false def
+    /usecolons false def
+    /leadean false def
+    /eanxpos -10 def
+    /eanypos 45 def
+    /stripean (unset) def
+    /stripxpos 60 def
+    /stripypos 29 def
 
     //isbn.aliases /apply //processoptions exec /options exch def
     /global_encoder_defaults //render exec
@@ -224,6 +264,8 @@ begin
         } if
     } if
 
+    /isbntxt_orig isbntxt def
+
     legacy not isbntxt length 15 ge or {
 
         %
@@ -265,11 +307,33 @@ begin
     } if
 
     %
+    % Build ISBN-10 label for dualnumber display using isbn digit array
+    %
+    /isbn10label () def
+    dualnumber isbn 0 3 getinterval (978) eq and {
+        /isbn10chk 0 def
+        0 1 8 { /j exch def
+            /isbn10chk isbn10chk 10 j sub isbn j 3 add get 48 sub mul add def
+        } for
+        /isbn10chk 11 isbn10chk 11 mod sub 11 mod dup 10 eq {pop 40} if 48 add def
+        /isbn10prefix usecolons {(ISBN-10: )} {(ISBN-10 )} ifelse def
+        /isbn10start isbntxt_orig length 13 le {0} {4} ifelse def
+        /isbn10body isbntxt_orig isbn10start 11 getinterval def
+        /isbn10pad isbn10prefix length isbn10body length add 2 add string def
+        isbn10pad 0 isbn10prefix putinterval
+        isbn10pad isbn10prefix length isbn10body putinterval
+        isbn10pad isbn10pad length 2 sub 45 put
+        isbn10pad isbn10pad length 1 sub isbn10chk put
+        /isbn10label isbn10pad def
+    } if
+
+    %
     % Add the ISBN header to the isbntxt
     %
-    /pad isbn length 12 eq {22} {18} ifelse string def
-    pad 0 (ISBN ) putinterval
-    pad 5 isbntxt putinterval
+    /isbnprefix dualnumber {usecolons {(ISBN-13: )} {(ISBN-13 )} ifelse} {usecolons {(ISBN: )} {(ISBN )} ifelse} ifelse def
+    /pad isbnprefix length isbn length 12 eq {15} {11} ifelse add 2 add string def
+    pad 0 isbnprefix putinterval
+    pad isbnprefix length isbntxt putinterval
     pad pad length 2 sub 45 put
     pad pad length 1 sub checksum put
     /isbntxt pad def
@@ -318,7 +382,39 @@ begin
     options (hnom) hnom put
     options (modunit) modunit put
     includetext {
-        options (text2) text2 (unset) eq { isbntxt } { text2 } ifelse put
+        dualnumber isbn10label () ne and {
+            %
+            % Dual ISBN display: ISBN-13 in text2, ISBN-10 in text3
+            % isbn13above10 swaps them so ISBN-13 is above
+            %
+            isbn13above10 {
+                options (text2) text2 (unset) eq { isbn10label } { text2 } ifelse put
+                options (text3) isbntxt put
+            } {
+                options (text2) text2 (unset) eq { isbntxt } { text2 } ifelse put
+                options (text3) isbn10label put
+            } ifelse
+            options (text3size) text2size put
+            options (text3yoffset) text2yoffset null eq { 13 } { text2yoffset 10 add } ifelse put
+            text2font (unset) ne { options (text3font) text2font put } if
+            text2xalign (unset) eq {
+                options (text3xoffset) text2xoffset null eq { -12.0 } { text2xoffset } ifelse put
+            } {
+                options (text3xalign) text2xalign put
+                text2xoffset null ne { options (text3xoffset) text2xoffset put } if
+            } ifelse
+
+            % Apply text2 properties to text3 as well
+            options (text2color) known { options (text3color) options (text2color) get put } if
+            options (text2direction) known { options (text3direction) options (text2direction) get put } if
+            options (text2subspace) known { options (text3subspace) options (text2subspace) get put } if
+            options (text2split) known { options (text3split) options (text2split) get put } if
+            options (text2linegaps) known { options (text3linegaps) options (text2linegaps) get put } if
+            options (text2gaps) known { options (text3gaps) options (text2gaps) get put } if
+            options (text2yalign) known { options (text3yalign) options (text2yalign) get put } if
+        } {
+            options (text2) text2 (unset) eq { isbntxt } { text2 } ifelse put
+        } ifelse
         text2font (unset) ne { options (text2font) text2font put } if
         options (text2size) text2size put
         text2xalign (unset) eq {  % Default xoffset is anchored to default left alignment
@@ -337,6 +433,24 @@ begin
     args
 
     _render //renlinear if
+
+    leadean dontdraw not and {
+        gsave
+        currentpoint translate
+        options (isbntextfont) known { options (isbntextfont) get } { /Courier } ifelse
+        findfont 9 scalefont setfont
+        eanxpos eanypos moveto -90 rotate (EAN) show
+        grestore
+    } if
+
+    stripean (unset) ne dontdraw not and {
+        gsave
+        currentpoint translate
+        stripxpos stripypos stripean (strippable) eq
+        options (isbntextfont) known { options (isbntextfont) get } { /Courier } ifelse
+        9 //isbn.stripean exec
+        grestore
+    } if
 
     } stopped {end stop} if
     end
