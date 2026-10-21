@@ -201,7 +201,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -215,12 +216,12 @@ begin
 
     /fnc1 //databarexpanded.fnc1 def
 
-    barxmult 34 lt {
-        /bwipp.databarStackedOmniBarXmult (GS1 DataBar Expanded Stacked must have a barxmult of at least 34) //raiseerror exec
-    } if
-
     format (expanded) ne format (expandedstacked) ne and {
         /bwipp.databarexpandedBadFormat (Valid formats are expanded and expandedstacked) //raiseerror exec
+    } if
+
+    format (expandedstacked) eq barxmult 34 lt and {
+        /bwipp.databarexpandedBadBarXmult (GS1 DataBar Expanded Stacked must have a barxmult of at least 34) //raiseerror exec
     } if
 
     segments -1 eq {
@@ -507,6 +508,16 @@ begin
     } def
 
     %
+    % The characters that the general purpose field can encode, which linting
+    % otherwise ensures
+    %
+    gpf {
+        iso646 exch known not {
+            /bwipp.gs1databarexpandedBadCharacter (GS1 DataBar Expanded can encode only the characters of the ISO/IEC 646 encodation) //raiseerror exec
+        } if
+    } forall
+
+    %
     % Pre-compute alphanumeric and numeric runlengths and position of next ISO646-only characters
     %
     /numericruns [ gpf length {0} repeat 0 -1 ] def
@@ -671,6 +682,9 @@ begin
     and { /bwipp.debugbits binval //raiseerror exec } if
 
     /datalen binval length 12 idiv def
+    datalen 21 gt {  % With the check character, at most 22 symbol characters
+        /bwipp.gs1databarexpandedTooLong (Maximum length exceeded) //raiseerror exec
+    } if
 
     /ncr {  % n r
         2 copy sub 2 copy lt {exch} if  % n r maxd mind
@@ -852,7 +866,7 @@ begin
             1 1                                       % right guard (bar + space)
         ] def
 
-        /height /resolve_height //render exec dup -1 eq { pop 34.0 72 div } if def
+        /resolve_height //render exec dup -1 eq { pop 34.0 72 div } if /height exch def
 
         <<
         /ren /renlinear
@@ -972,7 +986,7 @@ begin
                 } if
             } for
         ] def
-        /rowmult [
+        /rowheights [
             0 1 numrows 1 sub {
                 /r exch def
                 r 0 ne { 1 } if
@@ -980,14 +994,14 @@ begin
                 r numrows 1 sub ne { 1 1 } if
             } for
         ] def
-        /pixy 0 rowmult {add} forall def
+        /pixy 0 rowheights {add} forall def
 
         <<
         /ren /renmatrix
         /pixs pixs
         /pixx pixx
         /pixy pixy
-        /rowmult rowmult
+        /rowheights rowheights
         /height pixy 72 div
         /width pixx 72 div
         /borderleft 0.0
@@ -1013,7 +1027,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/databarexpanded dup load /uk.co.terryburton.bwipp defineresource pop
+/databarexpanded dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

@@ -59,7 +59,7 @@ begin
 
 /ean2 {
 
-    32 dict begin
+    35 dict begin
     {
 
     /dontdraw false def
@@ -83,7 +83,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -111,7 +112,7 @@ begin
     /ean2 ast /apply_ast //render exec not { //raiseerror exec } if
     /resolve_strictspec //render exec
 
-    /height /resolve_height //render exec dup -1 eq { pop 0.7 } if def
+    /resolve_height //render exec dup -1 eq { pop 0.7 } if /height exch def
 
     /descent addondescent modunit mul 72 div def  % Add-on bar descent
 
@@ -188,7 +189,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/ean2 dup load /uk.co.terryburton.bwipp defineresource pop
+/ean2 dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

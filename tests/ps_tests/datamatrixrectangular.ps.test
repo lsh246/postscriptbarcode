@@ -3,7 +3,7 @@
 %
 % vim: set sw=4 sts=4 et:
 %
-% Copyright (c) 2004-2025 Terry Burton
+% Copyright (c) 2004-2026 Terry Burton
 %
 
 /datamatrixrectangular dup /uk.co.terryburton.bwipp findresource cvx def
@@ -26,3 +26,29 @@
     1 1 1 1 1 0 0 0 1 1 1 0 0 1 1 1 1 0
     1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
 ] eq_tmpl
+
+% Figures
+
+(25SLHE999AB2345678) (dontdraw)  % EHIBCC UIM (2002) 8.3.1 rectangular, same
+[
+    1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0
+    1 0 1 1 0 1 0 0 1 1 0 1 0 1 1 1 1 1 1 0 0 1 0 1 1 1
+    1 0 1 0 0 1 0 0 1 1 0 1 1 0 0 0 1 1 1 1 0 1 1 0 0 0
+    1 1 0 0 0 0 0 1 0 1 1 1 0 0 0 1 1 1 1 0 1 0 0 1 0 1
+    1 1 1 1 1 1 0 0 1 1 0 1 0 0 1 0 0 0 0 1 1 1 1 0 1 0
+    1 1 1 0 0 0 1 0 0 1 0 1 0 0 0 0 1 1 1 1 0 0 0 0 1 1
+    1 0 1 0 1 0 0 0 1 1 1 1 1 0 1 1 1 1 0 0 1 1 0 0 0 0
+    1 1 1 0 1 0 1 1 1 0 1 0 0 1 0 0 0 0 1 1 1 1 1 1 1 1
+    1 1 0 0 0 0 0 1 1 0 1 1 0 1 0 0 0 0 1 0 1 0 0 0 0 0
+    1 0 1 0 1 0 1 1 1 1 1 0 1 1 1 0 1 1 0 1 0 0 0 1 0 1
+    1 0 0 1 0 1 0 1 1 0 0 0 0 0 1 1 0 1 0 1 0 0 0 0 0 0
+    1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+] eq_tmpl
+
+% Structured Append passes through
+{
+    (1234567890) (sampos=1 samtotal=2 samid=5 debugcws) datamatrixrectangular
+} [233 15 1 5 142 164 186 208 220 129] debugIsEqual
+
+% FNC1 in second position passes through to the base encoder
+{ (^FNC@T12345^FNC1ABC) (parsefnc debugcws) datamatrixrectangular } [85 232 142 164 54 232 66 67 68 129] debugIsEqual

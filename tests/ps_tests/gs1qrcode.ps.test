@@ -52,6 +52,71 @@
     1 1 1 1 1 1 1 0 1 0 0 1 0 1 1 1 1 1 0 0 0 1 1 0 0 1 1 1 0 0 1 0 1
 ] eq_tmpl
 
+
+% Figures
+
+% (\(01\)09526000134367\(10\)640311\(21\)20FOOPC20) (dontdraw eclevel=L)
+% [
+%     1 1 1 1 1 1 1 0 0 0 1 0 0 0 1 0 1 0 0 1 1 0 1 1 1 1 1 1 1
+%     1 0 0 0 0 0 1 0 1 1 1 0 0 0 0 1 0 0 0 0 1 0 1 0 0 0 0 0 1
+%     1 0 1 1 1 0 1 0 1 0 0 0 0 0 0 1 1 1 0 1 0 0 1 0 1 1 1 0 1
+%     1 0 1 1 1 0 1 0 0 1 0 0 1 1 0 1 0 1 0 1 0 0 1 0 1 1 1 0 1
+%     1 0 1 1 1 0 1 0 1 1 1 0 1 0 1 1 0 0 0 1 1 0 1 0 1 1 1 0 1
+%     1 0 0 0 0 0 1 0 1 0 1 0 1 0 0 1 1 1 0 1 0 0 1 0 0 0 0 0 1
+%     1 1 1 1 1 1 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 1 1 1 1 1 1
+%     0 0 0 0 0 0 0 0 1 0 1 1 0 1 0 0 1 1 1 1 0 0 0 0 0 0 0 0 0
+%     1 1 0 1 0 0 1 1 0 0 0 1 1 0 1 0 0 1 1 0 0 0 1 1 1 0 1 1 0
+%     0 1 1 0 0 0 0 0 0 1 0 1 1 1 0 0 0 1 1 1 1 0 1 1 0 1 0 1 0
+%     0 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 0 1 1 0 0 0 1 0 0 0 0 0
+%     1 0 1 1 1 1 0 0 1 1 1 1 1 1 0 1 1 1 1 0 1 0 1 0 0 1 0 0 1
+%     0 0 1 1 1 1 1 0 1 0 1 1 0 0 1 0 1 0 0 0 1 1 1 1 1 1 1 0 1
+%     0 1 1 0 0 1 0 0 0 0 0 1 0 1 1 1 1 1 1 1 1 1 1 1 0 0 0 0 1
+%     1 0 1 0 0 0 1 1 1 1 1 1 0 1 1 0 0 0 1 0 1 0 1 0 0 1 1 0 1
+%     0 0 1 1 0 1 0 1 1 0 1 1 0 0 0 1 1 1 1 0 0 0 1 1 0 0 0 0 1
+%     1 1 1 0 0 1 1 0 0 0 0 0 1 1 0 0 1 1 1 1 1 0 0 0 1 0 1 0 0
+%     0 0 1 1 1 0 0 1 1 1 1 0 1 1 1 0 1 0 0 1 1 0 1 0 0 1 1 1 0
+%     1 0 0 0 1 0 1 0 0 0 1 1 1 0 1 1 1 1 1 0 0 0 1 1 0 1 0 0 1
+%     0 0 0 0 1 1 0 1 0 0 1 0 1 0 1 1 0 1 1 1 0 0 0 1 0 0 0 0 0
+%     1 0 0 1 0 1 1 0 1 0 1 0 0 0 0 0 0 1 1 0 1 1 1 1 1 0 1 0 1
+%     0 0 0 0 0 0 0 0 1 0 1 1 0 0 1 0 1 1 1 0 1 0 0 0 1 1 0 1 0
+%     1 1 1 1 1 1 1 0 1 0 0 0 0 0 0 1 0 1 1 1 1 0 1 0 1 0 0 1 0
+%     1 0 0 0 0 0 1 0 0 1 0 0 0 0 1 1 1 0 1 1 1 0 0 0 1 0 1 1 1
+%     1 0 1 1 1 0 1 0 0 0 1 0 1 0 0 0 1 1 1 0 1 1 1 1 1 0 0 0 1
+%     1 0 1 1 1 0 1 0 1 0 0 1 1 0 0 0 0 1 0 1 1 0 1 1 0 0 0 1 1
+%     1 0 1 1 1 0 1 0 0 1 1 0 1 0 0 0 1 0 1 0 0 0 0 1 1 1 1 1 1
+%     1 0 0 0 0 0 1 0 1 0 1 0 1 1 1 1 1 1 1 0 1 1 0 0 1 1 0 0 0
+%     1 1 1 1 1 1 1 0 1 0 1 1 0 1 1 0 0 0 1 0 1 1 1 0 1 1 1 1 0
+% ]
+% eq_tmpl
+(\(01\)09526000134367\(10\)640311\(21\)20FOOPC20) (dontdraw eclevel=L)  % GS1 General Specifications 26.0 Figure 5-7, not same, figure encodes the whole message in byte mode (version 3), BWIPP uses numeric and alphanumeric modes (version 2)
+[
+    1 1 1 1 1 1 1 0 1 0 1 1 1 0 0 0 0 0 1 1 1 1 1 1 1
+    1 0 0 0 0 0 1 0 1 1 0 0 0 0 1 1 0 0 1 0 0 0 0 0 1
+    1 0 1 1 1 0 1 0 0 0 1 0 0 1 1 0 1 0 1 0 1 1 1 0 1
+    1 0 1 1 1 0 1 0 1 0 1 0 0 0 0 0 1 0 1 0 1 1 1 0 1
+    1 0 1 1 1 0 1 0 0 1 1 0 1 1 0 1 1 0 1 0 1 1 1 0 1
+    1 0 0 0 0 0 1 0 0 0 1 0 0 1 1 1 1 0 1 0 0 0 0 0 1
+    1 1 1 1 1 1 1 0 1 0 1 0 1 0 1 0 1 0 1 1 1 1 1 1 1
+    0 0 0 0 0 0 0 0 1 0 1 1 0 0 1 0 0 0 0 0 0 0 0 0 0
+    1 0 1 1 0 1 1 1 0 0 1 0 1 1 1 0 1 0 1 0 0 1 0 1 1
+    0 0 1 0 0 0 0 1 0 1 0 1 0 0 0 1 0 0 1 0 0 0 1 0 0
+    1 1 1 1 0 0 1 1 1 1 1 1 0 1 1 1 1 0 0 0 1 0 1 0 1
+    1 0 0 1 0 0 0 0 1 1 0 1 1 0 0 1 0 0 0 1 1 0 1 0 1
+    0 0 0 0 0 0 1 0 1 1 0 0 1 0 1 1 1 1 0 0 1 1 1 0 0
+    0 1 1 1 1 0 0 0 0 0 0 1 1 0 0 0 0 0 0 0 0 1 0 1 0
+    0 1 1 0 1 0 1 1 1 0 0 1 0 1 0 0 1 1 1 0 0 1 1 0 0
+    1 0 1 0 0 1 0 0 1 0 1 1 0 0 0 1 0 0 1 0 0 1 1 0 1
+    0 0 0 0 1 0 1 1 0 0 1 0 1 0 1 0 1 1 1 1 1 0 0 1 0
+    0 0 0 0 0 0 0 0 1 1 1 0 0 0 0 0 1 0 0 0 1 0 1 0 1
+    1 1 1 1 1 1 1 0 1 0 0 0 0 1 1 1 1 0 1 0 1 1 0 1 1
+    1 0 0 0 0 0 1 0 1 1 1 1 0 1 1 1 1 0 0 0 1 0 0 1 0
+    1 0 1 1 1 0 1 0 0 1 0 0 0 1 1 1 1 1 1 1 1 1 0 0 0
+    1 0 1 1 1 0 1 0 1 0 1 0 0 0 0 1 1 0 0 1 1 0 0 1 1
+    1 0 1 1 1 0 1 0 1 1 1 0 0 0 1 0 1 1 0 0 0 1 0 1 0
+    1 0 0 0 0 0 1 0 0 0 0 1 1 1 1 1 1 0 0 1 0 0 0 1 0
+    1 1 1 1 1 1 1 0 1 1 1 1 0 0 0 1 1 1 1 1 0 0 1 1 1
+] eq_tmpl
+
 { 4001 string (dontdraw) gs1qrcode } /bwipp.gs1qrcodeinputTooLong isError
 
 % strictspec smoke test
@@ -68,13 +133,19 @@
 { (\(01\)09521234543213) (dontdraw strictspec xdim=4.000) gs1qrcode } /bwipp.renderXdimTooLarge isError
 
 %
-% AST bounds (gs1.sst1): tighter xmin (0.375) applied
+% AST bounds (gs1.sst1.ai8200): tighter xmin (0.396) applied
 %
-{ (\(01\)09521234543213) (dontdraw strictspec ast=gs1.sst1 xdim=0.300) gs1qrcode } /bwipp.renderXdimTooSmall isError
+{ (\(01\)09521234543213) (dontdraw strictspec ast=gs1.sst1.ai8200 xdim=0.300) gs1qrcode } /bwipp.renderXdimTooSmall isError
 
 %
-% strictspec with sst1: xdim resolves from xnom (0.625) through wrapper AST
+% strictspec with sst1.ai8200: xdim resolves from xnom (0.495) through wrapper AST
 %
 {
-    (\(01\)09521234543213) (dontdraw strictspec ast=gs1.sst1) gs1qrcode dup /strictspec get exch /xdim get 2 array astore
-} [true 0.625] isEqual
+    (\(01\)09521234543213) (dontdraw strictspec ast=gs1.sst1.ai8200) gs1qrcode dup /strictspec get exch /xdim get 2 array astore
+} [true 0.495] isEqual
+
+% Structured Append is not used in the GS1 system
+{ (\(01\)09521234543213) (dontdraw sampos=1 samtotal=2 samparity=0) gs1qrcode } /bwipp.gs1qrcodeStructuredAppend isError
+{ (\(01\)09521234543213) (dontdraw sampos=1) gs1qrcode } /bwipp.gs1qrcodeStructuredAppend isError
+{ (\(01\)09521234543213) (dontdraw samtotal=2) gs1qrcode } /bwipp.gs1qrcodeStructuredAppend isError
+{ (\(01\)09521234543213) (dontdraw samparity=0) gs1qrcode } /bwipp.gs1qrcodeStructuredAppend isError

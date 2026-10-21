@@ -63,15 +63,20 @@ begin
 
 /mailmark {
 
-    8 dict begin
+    12 dict begin
     {
 
     /type (unset) def  % 7, 9 or 29
     /parse false def
     /dontdraw false def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /barcode exch def
+
+    options /sampos known options /samtotal known or options /samid known or {
+        /bwipp.mailmarkStructuredAppend (Royal Mail Mailmark does not support Structured Append) //raiseerror exec
+    } if
 
     /_render
         dontdraw /uk.co.terryburton.bwipp.global_ctx dup where {exch get /enabledontdraw known} {pop false} ifelse and
@@ -89,6 +94,7 @@ begin
     barcode fncvals //parseinput exec /barcode exch def
     /barlen barcode length def
     options (parse) undef
+    options (parsefnc) undef
 
     %
     % Map the given type to a format and version of Data Matrix
@@ -130,7 +136,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/mailmark dup load /uk.co.terryburton.bwipp defineresource pop
+/mailmark dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

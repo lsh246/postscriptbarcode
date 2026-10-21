@@ -3,13 +3,31 @@
 %
 % vim: set sw=4 sts=4 et:
 %
-% Copyright (c) 2004-2025 Terry Burton
+% Copyright (c) 2004-2026 Terry Burton
 %
 
 /itf14 dup /uk.co.terryburton.bwipp findresource cvx def
 
 { (0 952 1234 54321 3) (dontdraw) itf14 /sbs get
 } [ 1 1 1 1 1 1 1 2 2 1 2 2 1 1 2 1 1 2 2 1 1 1 1 2 2 1 1 2 1 1 1 1 2 2 2 1 2 1 1 2 1 1 1 2 2 1 1 1 2 2 1 1 1 2 2 1 2 2 1 1 1 1 1 2 2 2 1 2 1 1 1 1 2 1 2 1 1 1 ] debugIsEqual
+
+
+% Figures
+
+{ (18931234567894) (dontdraw) itf14 /sbs get  % GS1 General Specifications 9.0 Figure 5.1-2, same (figure wide:narrow 2.6:1)
+} [ 1 1 1 1 2 2 1 1 1 1 1 2 2 1 1 2 2 2 1 1 2 1 1 1 2 1 1 2 1 1 1 1 2 2 2 1 2 1 1 2 1 1 1 2 2 1 1 2 2 2 1 1 1 1 1 2 1 1 1 1 2 2 2 1 1 1 2 1 1 2 2 1 1 2 2 1 1 1 ] debugIsEqual
+
+{ (15400141288763) (dontdraw) itf14 /sbs get  % GS1 General Specifications 9.0 Figure 5.3.1.5-1 and 26.0 Figure 5-32 (both bearer styles), same
+} [ 1 1 1 1 2 2 1 1 1 2 1 1 2 1 1 1 1 1 2 2 1 2 2 1 1 2 1 1 2 1 2 1 1 2 1 2 1 1 2 1 1 1 2 2 1 2 2 1 1 1 1 2 2 1 2 1 1 1 1 1 2 2 1 2 1 2 2 2 2 1 1 1 1 1 2 1 1 1 ] debugIsEqual
+
+{ (19312345678904) (dontdraw) itf14 /sbs get  % GS1 General Specifications 9.0 Figure 5.3.1.9-1, same
+} [ 1 1 1 1 2 1 1 2 1 1 1 2 2 1 2 2 2 1 1 1 1 1 1 2 1 2 2 2 1 1 1 1 2 1 1 2 1 1 2 2 1 1 2 1 1 1 2 1 2 1 1 2 1 2 2 1 1 2 1 1 2 2 1 1 1 1 1 1 2 2 2 1 1 2 2 1 1 1 ] debugIsEqual
+
+{ (09501101530003) (dontdraw) itf14 /sbs get  % GS1 General Specifications 26.0 Figure 5-2, same (figure wide:narrow 2.6:1)
+} [ 1 1 1 1 1 1 1 2 2 1 2 2 1 1 2 1 1 1 2 2 1 2 1 1 2 2 1 1 1 1 1 1 2 2 1 2 1 1 2 1 2 1 1 2 2 2 1 2 2 1 1 1 1 1 1 1 1 1 2 2 2 2 1 1 1 2 1 2 2 1 2 1 1 1 2 1 1 1 ] debugIsEqual
+
+{ (09501101530010) (dontdraw) itf14 /sbs get  % GS1 General Specifications 26.0 Figure 5-33, same (figure wide:narrow 2.5:1)
+} [ 1 1 1 1 1 1 1 2 2 1 2 2 1 1 2 1 1 1 2 2 1 2 1 1 2 2 1 1 1 1 1 1 2 2 1 2 1 1 2 1 2 1 1 2 2 2 1 2 2 1 1 1 1 1 1 1 1 1 2 2 2 2 1 1 2 1 1 1 1 2 1 2 2 1 2 1 1 1 ] debugIsEqual
 
 
 %
@@ -89,3 +107,19 @@
     (0952876543210) (dontdraw loosespec mag=3 gridfit griddpi=72) itf14
     dup /strictspec get exch /loosespec get 2 array astore
 } [true true] isEqual
+
+
+%
+% Check digit: the digit expected in the error, and the digit added to a short input
+%
+{ (19520123456786) (dontdraw) itf14 } [/bwipp.itf14badCheckDigit (Incorrect ITF-14 check digit provided: expected 5, not 6)] isErrorInfo
+{ 10 dict begin /uk.co.terryburton.bwipp.report 1 dict def (1952012345678) (dontdraw) itf14 pop uk.co.terryburton.bwipp.report /checkdigit get end } (5) isEqual
+{ 10 dict begin /uk.co.terryburton.bwipp.report 1 dict def (19520123456785) (dontdraw) itf14 pop uk.co.terryburton.bwipp.report /checkdigit known end } false isEqual
+
+% The check digit is in the data, so includecheck and validatecheck are not passed to Interleaved 2 of 5
+{ (0952123454321) (dontdraw includecheck) itf14 /sbs get } (0952123454321) (dontdraw) itf14 /sbs get isEqual
+{ (09521234543213) (dontdraw validatecheck) itf14 /sbs get } (09521234543213) (dontdraw) itf14 /sbs get isEqual
+
+% The quiet zones
+{ (0 46 01234 56789 3) (dontdraw) itf14 /borderleft get } 10.0 isEqual
+{ (0 46 01234 56789 3) (dontdraw) itf14 /borderright get } 10.0 isEqual

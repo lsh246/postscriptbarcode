@@ -34,8 +34,8 @@
 % --BEGIN ENCODER swissqrcode--
 % --REQUIRES preamble raiseerror setuphooks processoptions parseinput setanycolor fifocache rsecbinary render renmatrix qrcode--
 % --DESC: Swiss QR Code
-% --EXAM:
-% --EXOP:
+% --EXAM: SPC^0100200^0101^010CH5800791123000889012^010S^010Robert Schneider AG^010Rue du Lac^0101268^0102501^010Biel^010CH^010^010^010^010^010^010^010^010199.95^010CHF^010S^010Pia-Maria Rutschmann-Schnyder^010Grosse Marktgasse^01028^0109400^010Rorschach^010CH^010SCOR^010RF18539007547034^010^010EPD
+% --EXOP: parse
 % --RNDR: renmatrix
 % --FMLY: Payments
 currentglobal
@@ -50,13 +50,14 @@ dup /qrcode dup /uk.co.terryburton.bwipp findresource put
 begin
 /swissqrcode {
 
-    8 dict begin
+    9 dict begin
     {
 
     /dontdraw false def
     /parse false def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /barcode exch def
 
     /_render
@@ -75,12 +76,28 @@ begin
     barcode fncvals //parseinput exec /barcode exch def
     /barlen barcode length def
     options (parse) undef
+    options (parsefnc) undef
+
+    options /sampos known options /samtotal known or options /samparity known or {
+        /bwipp.swissqrcodeStructuredAppend (Swiss QR Code does not support Structured Append) //raiseerror exec
+    } if
+
+    %
+    % The Swiss Implementation Guidelines require error correction level M
+    %
+    options (eclevel) known {
+        options (eclevel) get (M) ne {
+            /bwipp.swissqrcodeBadEclevel (Swiss QR Code requires error correction level M) //raiseerror exec
+        } if
+    } if
+    options (eclevel) (M) put
+    options (fixedeclevel) true put
 
     %
     % Validate the input length
     %
     barcode length 997 gt {
-        /bwipp.swissqrcodeBadLength (Swiss QR Code input must not exceed 997 digits) //raiseerror exec
+        /bwipp.swissqrcodeBadLength (Swiss QR Code input must not exceed 997 characters) //raiseerror exec
     } if
 
     %
@@ -131,7 +148,7 @@ begin
         gsave
         0 0 moveto
         46 args (pixx) get div 2 div dup scale
-        //renmatrix exec
+        { //renmatrix exec } stopped { grestore grestore grestore stop } if  % Unwind the graphics state on error
         grestore
 
         grestore  % Clipping
@@ -173,7 +190,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/swissqrcode dup load /uk.co.terryburton.bwipp defineresource pop
+/swissqrcode dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

@@ -3,13 +3,19 @@
 %
 % vim: set sw=4 sts=4 et:
 %
-% Copyright (c) 2004-2025 Terry Burton
+% Copyright (c) 2004-2026 Terry Burton
 %
 
 /pzn dup /uk.co.terryburton.bwipp findresource cvx def
 
 { (123456) (dontdraw) pzn /sbs get
 } [ 1 3 1 1 3 1 3 1 1 1 1 3 1 1 1 1 3 1 3 1 3 1 1 3 1 1 1 1 3 1 1 1 3 3 1 1 1 1 3 1 3 1 3 3 1 1 1 1 1 1 1 1 1 3 3 1 1 1 3 1 3 1 1 3 3 1 1 1 1 1 1 1 3 3 3 1 1 1 1 1 1 1 3 3 1 1 1 1 3 1 1 3 1 1 3 1 3 1 1 1 ] debugIsEqual
+
+
+% Figures
+
+{ (1234567) (dontdraw pzn8) pzn /sbs get  % IFA PPN Code Specification 6.6.2, same (figure wide:narrow 2.7:1)
+} [ 1 3 1 1 3 1 3 1 1 1 1 3 1 1 1 1 3 1 3 1 3 1 1 3 1 1 1 1 3 1 1 1 3 3 1 1 1 1 3 1 3 1 3 3 1 1 1 1 1 1 1 1 1 3 3 1 1 1 3 1 3 1 1 3 3 1 1 1 1 1 1 1 3 3 3 1 1 1 1 1 1 1 1 3 1 1 3 1 3 1 3 1 1 3 1 1 3 1 1 1 1 3 1 1 3 1 3 1 1 1 ] debugIsEqual
 
 
 %
@@ -21,3 +27,11 @@
 { (12345A) (dontdraw) pzn } /bwipp.pznBadCharacter isError
 { (1234560) (dontdraw) pzn } /bwipp.pznBadCheckDigit isError
 { (100009) (dontdraw) pzn } /bwipp.pznBadInputSequence isError
+
+
+%
+% Check digit: the digit expected in the error, and the digit added to a short input
+%
+{ (1234560) (dontdraw) pzn } [/bwipp.pznBadCheckDigit (Incorrect PZN check digit provided: expected 2, not 0)] isErrorInfo
+{ 10 dict begin /uk.co.terryburton.bwipp.report 1 dict def (123456) (dontdraw) pzn pop uk.co.terryburton.bwipp.report /checkdigit get end } (2) isEqual
+{ 10 dict begin /uk.co.terryburton.bwipp.report 1 dict def (1234562) (dontdraw) pzn pop uk.co.terryburton.bwipp.report /checkdigit known end } false isEqual

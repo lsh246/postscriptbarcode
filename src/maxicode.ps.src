@@ -32,10 +32,10 @@
 % IN THE SOFTWARE.
 
 % --BEGIN ENCODER maxicode--
-% --REQUIRES preamble raiseerror setuphooks processoptions parseinput setanycolor fifocache rsecbinary renmaximatrix--
+% --REQUIRES preamble raiseerror setuphooks processoptions parseinput setanycolor fifocache rsecbinary render renmaximatrix--
 % --DESC: MaxiCode
 % --EXAM: [)>^03001^02996152382802^029840^029001^0291Z00004951^029UPSN^02906X610^029159^0291234567^0291/1^029^029Y^029634 ALPHA DR^029PITTSBURGH^029PA^029^004
-% --EXOP: mode=2 parse
+% --EXOP: mode=2 parse inkspread=0
 % --RNDR: renmaximatrix
 % --FMLY: Postal Symbols
 currentglobal
@@ -217,34 +217,31 @@ begin
 /maxicode.max_int 16#7FFFFFFF def
 
 %
-% Function to calculate the product in the field
-%
-/maxicode.rsprod {
-    2 copy 0 ne exch 0 ne and {
-        rslog exch get exch rslog exch get add 63 mod rsalog exch get
-    } { pop pop 0 } ifelse
-} bind def
-
-%
 % Generate Reed-Solomon coefficients for a given k
 %
 /maxicode.gencoeffs {
     /coeffs [ 1 k {0} repeat ] def
     1 1 k {  % i
         coeffs 1 index 2 copy 1 sub get put      % coeffs[i] = coeffs[i-1]
-        rsalog 1 index get                       % ai = rsalog[i]
-        exch 1 sub -1 1 {  % j
+        dup 1 sub -1 1 {  % j
             coeffs exch 2 copy get               % ... coeffs j coeffs[j]
-            3 index                              % ... ai
-            //maxicode.rsprod exec               % p = coeffs[j] * ai
+            rslog exch get 3 index add           % ... log(coeffs[j]) + i
+            rsalog exch get                      % p = coeffs[j] * ai
             coeffs 2 index 1 sub get             % ... coeffs[j-1]
             xor put                              % coeffs[j] = p ^ coeffs[j-1]
         } for
-        coeffs 0 2 copy get 3 index
-        //maxicode.rsprod exec put               % coeffs[0] = coeffs[0] * ai
-        pop  % ai
+        coeffs 0 2 copy get                      % ... coeffs 0 coeffs[0]
+        rslog exch get 3 index add               % ... log(coeffs[0]) + i
+        rsalog exch get put                      % coeffs[0] = coeffs[0] * ai
+        pop  % i
     } for
-    coeffs 0 k getinterval
+    %
+    % Deliver the coefficients reversed and in the log domain, with -1
+    % denoting a zero coefficient, as rsecbinary requires
+    %
+    [ k 1 sub -1 0 {
+        coeffs exch get dup 0 ne { rslog exch get } { pop -1 } ifelse
+    } for ] readonly
 } bind def
 
 %
@@ -300,9 +297,11 @@ begin
     /charvals charvals readonly def
 
     %
-    % Calculate the Reed-Solomon log and anti-log tables for GF(64)
+    % Calculate the Reed-Solomon log and anti-log tables for GF(64), the
+    % anti-log table spanning two periods so that log-sums resolve without
+    % a modulo reduction
     %
-    /rsalog [ 1 63 { dup 2 mul dup 64 ge {67 xor} if } repeat ] readonly def
+    /rsalog [ 1 126 { dup 2 mul dup 64 ge {67 xor} if } repeat ] readonly def
     /rslog 64 array def
     1 1 63 {dup rsalog exch get exch rslog 3 1 roll put} for
     /rslog rslog readonly def
@@ -343,11 +342,14 @@ begin
     /modunit 2 def
     /mode -1 def
     /sam -1 def
+    /sampos -1 def
+    /samtotal -1 def
     /parse false def
     /parsefnc false def
     /legacyencoder false def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -375,11 +377,27 @@ begin
 
     % 93 max alphanumeric; 4x for ^NNN parse expansion
     barcode length 1000 gt {
-        /bwipp.maxicodeinputTooLong (The input data is too long) //raiseerror exec
+        /bwipp.maxicodeInputTooLong (The input data is too long) //raiseerror exec
     } if
 
     mode -1 ne mode 2 lt mode 6 gt or and {
        /bwipp.maxicodeBadMode (Mode must be 2 to 6) //raiseerror exec
+    } if
+
+    sampos -1 ne samtotal -1 ne or {
+        sam -1 ne {
+            /bwipp.maxicodeSAMconflict (sam cannot be given with sampos and samtotal) //raiseerror exec
+        } if
+        sampos -1 eq samtotal -1 eq or {
+            /bwipp.maxicodeSAMincomplete (Structured Append requires sampos and samtotal) //raiseerror exec
+        } if
+        samtotal 2 lt samtotal 8 gt or {
+            /bwipp.maxicodeBadSAMtotal (The samtotal must be from 2 to 8) //raiseerror exec
+        } if
+        sampos 1 lt sampos samtotal gt or {
+            /bwipp.maxicodeBadSAMpos (The sampos must be from 1 to samtotal) //raiseerror exec
+        } if
+        /sam sampos 10 mul samtotal add def
     } if
 
     sam -1 ne {
@@ -516,6 +534,11 @@ begin
         /msg [ barcode {} forall msg msglen difflen sub difflen getinterval aload pop ] def
         /msglen msg length def
 
+    } if
+
+    % Absolute capacity is mode 4/6 numeric.
+    msglen 138 gt {
+        /bwipp.maxicodeInputTooLong (The input data is too long) //raiseerror exec
     } if
 
     (input.preprocess) //maxicode.after exec
@@ -739,7 +762,12 @@ begin
 
     } if
 
-    encoding (new) eq {
+    encoding (new) eq msglen 0 eq and {  % An empty secondary message is all padding, in code set A
+        /encmsg [] def
+        /padval //maxicode.pad_code 0 get def
+    } if
+
+    encoding (new) eq msglen 0 gt and {
 
         %
         % Check states needed (apart from A, which for typical data is always used)
@@ -1076,7 +1104,7 @@ begin
         % Calculate the error correction codewords
         %
         /lfsr rsnum array def
-        {cwb exch get} cwb length coeffs rsnum lfsr //maxicode.rsprod //rsecbinary exec
+        {cwb exch get} cwb length coeffs lfsr rslog rsalog //rsecbinary exec
         lfsr
 
     } def
@@ -1149,6 +1177,11 @@ begin
 
     (matrix.layout) //maxicode.after exec
 
+    %
+    % Report the choices in the form of the options that select them
+    %
+    /mode mode /report //render exec
+
     <<
     /ren /renmaximatrix
     /pixs pixs
@@ -1173,7 +1206,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/maxicode dup load /uk.co.terryburton.bwipp defineresource pop
+/maxicode dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 (setup.define) //maxicode.after exec
 end
 /setpacking where {pop setpacking} if

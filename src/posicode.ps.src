@@ -32,7 +32,7 @@
 % IN THE SOFTWARE.
 
 % --BEGIN ENCODER posicode--
-% --REQUIRES preamble raiseerror setuphooks processoptions parseinput setanycolor render renlinear--
+% --REQUIRES preamble raiseerror setuphooks processoptions parseinput setanycolor render renlinear renmatrix--
 % --DESC: PosiCode
 % --EXAM: ABC123
 % --EXOP: version=b inkspread=-0.5 parsefnc includetext
@@ -41,12 +41,13 @@
 currentglobal
 true setglobal
 /setpacking where {pop currentpacking true setpacking} if
-17 dict
+18 dict
 dup /raiseerror dup /uk.co.terryburton.bwipp findresource put
 dup /processoptions dup /uk.co.terryburton.bwipp findresource put
 dup /parseinput dup /uk.co.terryburton.bwipp findresource put
 dup /render dup /uk.co.terryburton.bwipp findresource put
 dup /renlinear dup /uk.co.terryburton.bwipp findresource put
+dup /renmatrix dup /uk.co.terryburton.bwipp findresource put
 begin
 
 %
@@ -55,6 +56,7 @@ begin
 /posicode.la0  -1 def  /posicode.la1  -2 def  /posicode.la2  -3 def
 /posicode.sf0  -4 def  /posicode.sf1  -5 def  /posicode.sf2  -6 def
 /posicode.fn1  -7 def  /posicode.fn2  -8 def  /posicode.fn3  -9 def  /posicode.fn4 -10 def
+/posicode.fna -11 def  % FNC1 in second position, after an AIM application indicator
 
 /la0 //posicode.la0 def  /la1 //posicode.la1 def  /la2 //posicode.la2 def
 /sf0 //posicode.sf0 def  /sf1 //posicode.sf1 def  /sf2 //posicode.sf2 def
@@ -101,8 +103,8 @@ begin
 
 /posicode.encmaps <<   % ";"=11, "<"=12
 /a
-    [ (141112) (131212) (121312) (111412) (131113)
-      (121213) (111313) (121114) (111214) (111115)
+    [ (141111) (131211) (121311) (111411) (131112)
+      (121212) (111312) (121113) (111213) (111114)
       (181111) (171211) (161311) (151411) (141511)
       (131611) (121711) (111811) (171112) (161212)
       (151312) (141412) (131512) (121612) (111712)
@@ -110,11 +112,11 @@ begin
       (111613) (151114) (141214) (131314) (121414)
       (111514) (141115) (131215) (121315) (111415)
       (131116) (121216) (111316) (121117) (111217)
-      (111118) (1<111112) (111111111;1)
+      (111118) (1;111112) (111111111;1)
     ]
 /b
-    [ (151213) (141313) (131413) (121513) (141214)
-      (131314) (121414) (131215) (121315) (121216)
+    [ (151212) (141312) (131412) (121512) (141213)
+      (131313) (121413) (131214) (121314) (121215)
       (191212) (181312) (171412) (161512) (151612)
       (141712) (131812) (121912) (181213) (171313)
       (161413) (151513) (141613) (131713) (121813)
@@ -215,7 +217,7 @@ begin
 
 /posicode {
 
-    64 dict begin
+    82 dict begin
     {
 
     /dontdraw false def
@@ -229,9 +231,13 @@ begin
     /encoding (auto) def
     /version (a) def
     /checkoffset 0 def
+    /rows 1 def
+    /rowheight -1 def
+    /sepheight 2 def
     /raw false def
     /parse false def
     /parsefnc false def
+    /readerinit false def
 
     /propspec false def
     /loosespec false def
@@ -244,7 +250,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -270,6 +277,16 @@ begin
         /bwipp.posicodeInvalidVersion (The version must be either a, b, limiteda or limitedb) //raiseerror exec
     } if
 
+    rows 1 lt rows 5 gt or {
+        /bwipp.posicodeBadRows (The number of rows must be from 1 to 5) //raiseerror exec
+    } if
+    rowheight -1 ne rowheight 1 lt and {
+        /bwipp.posicodeBadRowHeight (The rowheight must be at least 1) //raiseerror exec
+    } if
+    sepheight 1 lt {
+        /bwipp.posicodeBadSepHeight (The sepheight must be at least 1) //raiseerror exec
+    } if
+
     /charmaps version (a) eq version (b) eq or {//posicode.charmapsnormal} {//posicode.charmapslimited} ifelse def
 
     %
@@ -292,6 +309,18 @@ begin
     } if
 
     raw {/encoding (raw) def} if
+    encoding (raw) ne encoding (auto) ne and {
+        /bwipp.posicodeBadEncoding (The encoding must be auto or raw) //raiseerror exec
+    } if
+
+    readerinit {
+        encoding (raw) eq {
+            /bwipp.posicodeReaderinitRaw (Reader initialisation is not available with raw codewords, which can include FNC3 directly) //raiseerror exec
+        } if
+        version (limiteda) eq version (limitedb) eq or {
+            /bwipp.posicodeReaderinitLimited (Reader initialisation is not available for Posicode limited) //raiseerror exec
+        } if
+    } if
 
     encoding (raw) eq {
         /cws barcode length array def
@@ -328,16 +357,58 @@ begin
             (FNC1) //posicode.fn1
             (FNC2) //posicode.fn2
             (FNC3) //posicode.fn3
+            (FNC@) //posicode.fna
 %            (FNC4) fn4        Not user accessible as encoded automatically
         >> def
         barcode fncvals //parseinput exec /msg exch def
         /msglen msg length def
+
+        %
+        % Reader initialisation leads with FNC3. Readers do not transmit the data, so FNC1 in first
+        % or second position would declare a format that is never received
+        %
+        readerinit {
+            msglen 0 gt { msg 0 get dup //posicode.fn1 eq exch //posicode.fna eq or } { false } ifelse {
+                /bwipp.posicodeReaderinitFNC1 (Reader initialisation is not available with FNC1 in first or second position) //raiseerror exec
+            } if
+            /msg msglen 1 add array dup 0 //posicode.fn3 put dup 1 msg putinterval def
+            /msglen msg length def
+        } if
+
+        %
+        % FNC1 in second position follows an AIM application indicator of one letter or two digits
+        %
+        /fnc1second msglen 0 gt { msg 0 get //posicode.fna eq } { false } ifelse def
+        fnc1second {
+            /appindlen msg 1 get dup 48 ge exch 57 le and { 2 } { 1 } ifelse def
+            /msg [
+                msg 1 appindlen getinterval aload pop
+                //posicode.fn1
+                msg appindlen 1 add msglen appindlen sub 1 sub getinterval aload pop
+            ] def
+        } if
+        parsefnc {  % Function characters only come from parsefnc
+            msg {
+                //posicode.fna eq {
+                    /bwipp.posicodeFNC1secondNotFirst (FNC1 in second position must be declared at the start of the data) //raiseerror exec
+                } if
+            } forall
+        } if
 
         /text msglen string def
         0 1 msglen 1 sub {
             /i exch def
             text i msg i get dup 0 lt { pop 32 } if put
         } for
+        readerinit {  % The leading FNC3 is not shown
+            /text text 1 msglen 1 sub getinterval def
+        } if
+        fnc1second {  % FNC1 in second position is not shown
+            msglen 1 sub string
+            dup 0 text 0 appindlen getinterval putinterval
+            dup appindlen text appindlen 1 add msglen appindlen sub 1 sub getinterval putinterval
+            /text exch def
+        } if
 
         %
         % Standard and extended ASCII runlength at position
@@ -454,100 +525,180 @@ begin
     %
     //posicode.encmaps version get /encs exch def
 
-    /v 0 def
-    cws {
-        /cw exch def
-        6 {
-            cw v xor 1 and 0 ne {
-                /v v 7682 xor def
+    %
+    % The space bar successions of a row, whose check value is raised by
+    % the sequence indicator m + 10n of a stacked row, otherwise zero
+    %
+    /rowsbs {  % rcws seq -> sbs
+        /seq exch def /rcws exch def
+
+        /v 0 def
+        rcws {
+            /cw exch def
+            6 {
+                cw v xor 1 and 0 ne {
+                    /v v 7682 xor def
+                } if
+                /v v -1 bitshift def
+                /cw cw -1 bitshift def
+            } repeat
+        } forall
+        /v v checkoffset add seq add def
+
+        version (limiteda) eq version (limitedb) eq or {
+            /v v 1023 and def
+            v 824 gt v 853 lt and {
+                /v v 292 add def
             } if
-            /v v -1 bitshift def
-            /cw cw -1 bitshift def
-        } repeat
-    } forall
-    /v v checkoffset add def
+        } {
+            /v v 1023 and 45 add def
+        } ifelse
 
-    version (limiteda) eq version (limitedb) eq or {
-        /v v 1023 and def
-        v 824 gt v 853 lt and {
-            /v v 292 add def
+        /d [ 2 2 2 2 2 2 ] def
+        /r 0 def /c 0 def /w 0 def /sum 0 def
+        {
+            sum v eq {exit} if
+            /t sum //posicode.c2w r get c get add def
+            t v eq {
+                /w w 1 add def
+                d r w 2 add put
+                /sum t def
+            } if
+            t v gt {
+                d r w 2 add put
+                /r r 1 add def
+                /w 0 def
+            } if
+            t v lt {
+                /c c 1 add def
+                /w w 1 add def
+                /sum t def
+            } if
+        } loop
+        20 0 1 4 {d exch get sub} for
+        d exch 5 exch put
+        version (b) eq version (limitedb) eq or {
+            /d [ d {1 add} forall ] def
         } if
+        /cbs (111111111111) 12 string copy def
+        5 -1 0 {
+            /i exch def
+            cbs 5 i sub 2 mul 1 add d i get 47 add put
+        } for
+
+        %
+        % Concatenate the space bar successions
+        %
+        /sbs rcws length 6 mul 31 add string def
+        encs encs length 2 sub get dup
+        sbs exch 0 exch putinterval
+        length /j exch def
+        0 1 rcws length 1 sub {
+            /i exch def
+            sbs j encs rcws i get get putinterval
+            /j j 6 add def
+        } for
+        sbs j cbs putinterval
+        /j j 12 add def
+        encs encs length 1 sub get dup
+        sbs exch j exch putinterval
+        length j add /j exch def
+        sbs 0 j getinterval
+    } def
+
+    rows 1 eq {
+
+        cws 0 rowsbs /sbs exch def
+
+        /resolve_height //render exec dup -1 eq { pop 1.0 } if /height exch def
+
+        <<
+        /ren /renlinear
+        /sbs [sbs {48 sub} forall]
+        /bhs [sbs length 1 add 2 idiv {height} repeat]
+        /bbs [sbs length 1 add 2 idiv {0} repeat]
+        /txt [ [text text1xoffset text1yoffset text1font text1size] ]
+        /text1xalign (center)
+        /borderleft  << /a 0.0  /b 0.0  /limiteda 12.0  /limitedb 13.0 >> version get
+        /borderright << /a 0.0  /b 0.0  /limiteda 12.0  /limitedb 13.0 >> version get
+        /strictspec strictspec
+        /loosespec loosespec
+        /xdim xdim
+        /xmin xmin
+        /xmax xmax
+        /modunit modunit
+        /opt options
+        >>
+
+        _render //renlinear if
+
     } {
-        /v v 1023 and 45 add def
+
+        %
+        % Stacked PosiCode: rows of equal length, the last taking any
+        % remainder, each a complete symbol whose check character
+        % identifies the row m of n
+        %
+        cws length rows lt {
+            /bwipp.posicodeTooFewCharacters (Each row must contain at least one symbol character) //raiseerror exec
+        } if
+        /rowlen cws length rows idiv def
+        /rowbits rows array def
+        /symwid 0 def
+        0 1 rows 1 sub {
+            /m exch def
+            cws m rowlen mul m rows 1 sub eq { cws length m rowlen mul sub } { rowlen } ifelse getinterval
+            m 1 add rows 10 mul add rowsbs
+            mark 0 3 -1 roll { 48 sub 1 index 1 eq { {0} } { {1} } ifelse repeat } forall  % Each run the opposite colour of the last, from a bar
+            counttomark 1 sub array astore exch pop exch pop
+            dup length symwid gt { /symwid 1 index length def } if
+            rowbits m 3 -1 roll put
+        } for
+
+        %
+        % Bars approximately 15% of the length of the row
+        %
+        /rowheight rowheight -1 eq { symwid 0.15 mul round cvi dup 1 lt { pop 1 } if } { rowheight } ifelse def
+
+        /seprow [ symwid {0} repeat ] def
+        /pixy rowheight rows mul sepheight rows 1 sub mul add def
+        /numcomprows rows 2 mul 1 sub def
+        /pixs symwid numcomprows mul array def
+        /rowheights numcomprows array def
+        /pos 0 def /ri 0 def
+        0 1 rows 1 sub {
+            /m exch def
+            m 0 gt {
+                pixs pos seprow putinterval  /pos pos symwid add def
+                rowheights ri sepheight put  /ri ri 1 add def
+            } if
+            pixs pos seprow putinterval                                     % Rows aligned left, shorter rows ending in space
+            pixs pos rowbits m get putinterval  /pos pos symwid add def
+            rowheights ri rowheight put  /ri ri 1 add def
+        } for
+
+        <<
+        /ren /renmatrix
+        /pixs pixs
+        /pixx symwid
+        /pixy pixy
+        /rowheights rowheights
+        /height pixy 72 div
+        /width symwid 72 div
+        /borderleft  << /a 0.0  /b 0.0  /limiteda 12.0  /limitedb 13.0 >> version get
+        /borderright << /a 0.0  /b 0.0  /limiteda 12.0  /limitedb 13.0 >> version get
+        /strictspec strictspec
+        /loosespec loosespec
+        /xdim xdim
+        /xmin xmin
+        /xmax xmax
+        /modunit modunit
+        /opt options
+        >>
+
+        _render //renmatrix if
+
     } ifelse
-
-    /d [ 2 2 2 2 2 2 ] def
-    /r 0 def /c 0 def /w 0 def /sum 0 def
-    {
-        sum v eq {exit} if
-        /t sum //posicode.c2w r get c get add def
-        t v eq {
-            /w w 1 add def
-            d r w 2 add put
-            /sum t def
-        } if
-        t v gt {
-            d r w 2 add put
-            /r r 1 add def
-            /w 0 def
-        } if
-        t v lt {
-            /c c 1 add def
-            /w w 1 add def
-            /sum t def
-        } if
-    } loop
-    20 0 1 4 {d exch get sub} for
-    d exch 5 exch put
-    version (b) eq version (limitedb) eq or {
-        /d [ d {1 add} forall ] def
-    } if
-    /cbs (111111111111) 12 string copy def
-    5 -1 0 {
-        /i exch def
-        cbs 5 i sub 2 mul 1 add d i get 47 add put
-    } for
-
-    %
-    % Concatenate the space bar successions
-    %
-    /sbs cws length 6 mul 31 add string def
-    encs encs length 2 sub get dup
-    sbs exch 0 exch putinterval
-    length /j exch def
-    0 1 cws length 1 sub {
-        /i exch def
-        sbs j encs cws i get get putinterval
-        /j j 6 add def
-    } for
-    sbs j cbs putinterval
-    /j j 12 add def
-    encs encs length 1 sub get dup
-    sbs exch j exch putinterval
-    length j add /j exch def
-    /sbs sbs 0 j getinterval def
-
-    /height /resolve_height //render exec dup -1 eq { pop 1.0 } if def
-
-    <<
-    /ren /renlinear
-    /sbs [sbs {48 sub} forall]
-    /bhs [sbs length 1 add 2 idiv {height} repeat]
-    /bbs [sbs length 1 add 2 idiv {0} repeat]
-    /txt [ [text text1xoffset text1yoffset text1font text1size] ]
-    /text1xalign (center)
-    /borderleft  << /a 0.0  /b 0.0  /limiteda 12.0  /limitedb 13.0 >> version get
-    /borderright << /a 0.0  /b 0.0  /limiteda 12.0  /limitedb 13.0 >> version get
-    /strictspec strictspec
-    /loosespec loosespec
-    /xdim xdim
-    /xmin xmin
-    /xmax xmax
-    /modunit modunit
-    /opt options
-    >>
-
-    _render //renlinear if
 
     } stopped {end stop} if
     end
@@ -555,7 +706,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/posicode dup load /uk.co.terryburton.bwipp defineresource pop
+/posicode dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

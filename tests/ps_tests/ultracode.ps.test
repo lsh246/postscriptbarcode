@@ -26,6 +26,7 @@
     (^275^132^248^111^133^092^075^095^140^162^184^206^057^033) (raw start=272 debugecc) ultracode
 } [21 40 214 152 261 180 172] debugIsEqual
 
+% Ultracode v1.0.0 (2016) Figures 1, G.1 and D.3a) (also edit 65, v0.99c, v0.99d), same
 (^275^132^248^111^133^092^075^095^140^162^184^206^057^033) (rev=1 raw start=272 dontdraw)
 [
     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
@@ -48,6 +49,30 @@
     (^256^046^151^078^210^205^208^257^005^148^028^072^002^167^072^193^083^075^211^076^065^032^205^256^119^197^085^214) (raw start=257 debugecc) ultracode
 } [249 195 87 130 155 236 85 190 29] debugIsEqual
 
+% Ultracode v1.0.0 (2016) Figure G.2 (all 2016 editions), not same, DCC tiles of the draft v0.98 Table B.1 and the
+% QCC pattern drawn in the middle row of the last column with a [0] tile below it, where the text gives two pad
+% patterns then the QCC; figure's symbol kept below for reference
+% [
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+%     9 0 0 9 0 6 5 5 5 5 1 5 6 1 5 3 3 5 5 0 5 9
+%     9 9 0 9 0 3 6 1 6 6 5 6 3 5 3 1 1 6 6 9 1 9
+%     9 0 0 9 0 6 1 6 1 5 6 5 6 1 1 5 5 3 3 0 5 9
+%     9 9 1 9 0 5 6 1 3 6 5 6 5 6 5 6 1 6 1 9 1 9
+%     9 0 5 9 0 1 3 3 6 5 6 1 1 5 1 3 3 5 3 0 5 9
+%     9 9 3 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+%     9 0 1 9 0 1 3 6 1 1 5 5 1 3 3 3 1 6 3 0 1 9
+%     9 9 5 9 0 5 1 3 5 3 1 6 3 1 1 1 6 3 1 9 3 9
+%     9 0 0 9 0 3 6 1 3 5 5 3 1 3 3 3 5 6 6 0 5 9
+%     9 9 5 9 0 1 3 3 1 1 3 6 6 5 5 6 3 3 1 9 3 9
+%     9 0 3 9 0 6 1 5 3 3 1 5 5 1 1 5 5 5 3 0 1 9
+%     9 9 5 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+%     9 0 6 9 0 6 3 3 1 6 3 5 5 1 5 5 1 3 6 0 1 9
+%     9 9 3 9 0 3 6 1 5 3 1 6 1 3 6 6 5 6 1 9 3 9
+%     9 0 0 9 0 5 3 6 6 6 5 5 3 1 1 5 3 1 3 0 1 9
+%     9 9 0 9 0 3 6 1 1 3 1 3 6 5 5 6 5 3 1 9 3 9
+%     9 0 0 9 0 6 5 3 6 5 6 1 5 3 6 3 1 6 6 0 5 9
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+% ] eq_tmpl
 (^256^046^151^078^210^205^208^257^005^148^028^072^002^167^072^193^083^075^211^076^065^032^205^256^119^197^085^214) (rev=1 raw start=257 dontdraw)
 [
     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
@@ -76,6 +101,23 @@
     (^224^229^236^232^248^228^045^247^229^227^267^140^162) (raw start=264 debugecc) ultracode
 } [176 82 165 201 249 274 175] debugIsEqual
 
+% Ultracode v1.0.0 (2016) Figure G.3 (all 2016 editions), not same, DCC tiles of the draft v0.98 Table B.1;
+% figure's symbol kept below for reference
+% [
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+%     9 0 1 9 0 6 5 5 6 5 5 6 6 6 1 6 6 5 9
+%     9 9 6 9 0 5 3 3 3 3 6 1 3 3 5 1 5 1 9
+%     9 0 5 9 0 1 5 1 5 5 5 5 1 5 6 5 1 6 9
+%     9 9 6 9 0 5 3 3 3 3 6 3 3 3 5 6 6 5 9
+%     9 0 1 9 0 6 6 5 6 1 5 1 5 5 3 5 5 3 9
+%     9 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 9
+%     9 0 5 9 0 1 3 5 6 1 1 6 6 6 6 6 5 1 9
+%     9 9 3 9 0 3 1 6 5 3 3 1 1 1 3 1 1 3 9
+%     9 0 1 9 0 6 5 3 3 6 1 5 6 5 5 5 3 5 9
+%     9 9 6 9 0 1 6 5 6 5 6 6 3 6 3 6 1 1 9
+%     9 0 5 9 0 5 1 3 1 6 3 5 5 3 1 1 3 5 9
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+% ] eq_tmpl
 (^224^229^236^232^248^228^045^247^229^227^267^140^162) (rev=1 raw start=264 dontdraw)
 [
     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
@@ -98,6 +140,39 @@
     (^001^074^041^019^006^168^270^212^059^106^143^252^131^018) (raw start=282 debugecc) ultracode
 } [167 279 234 270 121 206 33] debugIsEqual
 
+% Ultracode v1.0.0 (2016) Figure G.4a, not same, DCC tiles of the draft v0.98 Table B.1; figure's symbol kept below
+% [
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+%     9 0 3 9 0 6 5 6 3 1 5 1 1 1 6 1 5 3 5 9
+%     9 9 1 9 0 5 3 1 6 5 6 3 5 3 5 6 1 6 1 9
+%     9 0 5 9 0 6 1 6 1 3 5 1 6 5 3 3 3 5 5 9
+%     9 9 1 9 0 5 5 5 5 5 6 3 3 1 1 6 5 1 1 9
+%     9 0 5 9 0 3 1 3 3 3 5 6 1 3 6 3 1 3 5 9
+%     9 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+%     9 0 5 9 0 1 6 6 5 1 1 3 1 5 6 3 6 1 1 9
+%     9 9 6 9 0 3 5 5 6 5 3 1 3 3 1 5 3 3 3 9
+%     9 0 1 9 0 6 6 3 5 1 1 3 6 1 3 3 5 6 5 9
+%     9 9 6 9 0 1 3 1 1 3 6 6 3 5 1 6 6 3 1 9
+%     9 0 1 9 0 6 1 6 3 5 3 1 5 3 3 1 5 1 5 9
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+% ] eq_tmpl
+% Ultracode 2023 Figure 3a), not same, the module between the DCC tiles is drawn black, where 6.9.4 of the 2016
+% edition gives white; figure's symbol kept below
+% [
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+%     9 0 5 9 0 6 5 6 3 1 5 1 1 1 6 1 5 3 5 9
+%     9 9 6 9 0 5 3 1 6 5 6 3 5 3 5 6 1 6 1 9
+%     9 0 1 9 0 6 1 6 1 3 5 1 6 5 3 3 3 5 5 9
+%     9 9 5 9 0 5 5 5 5 5 6 3 3 1 1 6 5 1 1 9
+%     9 0 3 9 0 3 1 3 3 3 5 6 1 3 6 3 1 3 5 9
+%     9 9 9 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+%     9 0 6 9 0 1 6 6 5 1 1 3 1 5 6 3 6 1 1 9
+%     9 9 3 9 0 3 5 5 6 5 3 1 3 3 1 5 3 3 3 9
+%     9 0 5 9 0 6 6 3 5 1 1 3 6 1 3 3 5 6 5 9
+%     9 9 3 9 0 1 3 1 1 3 6 6 3 5 1 6 6 3 1 9
+%     9 0 1 9 0 6 1 6 3 5 3 1 5 3 3 1 5 1 5 9
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+% ] eq_tmpl
 (^001^074^041^019^006^168^270^212^059^106^143^252^131^018) (rev=1 raw start=282 dontdraw)
 [
     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
@@ -119,6 +194,8 @@
     (^129^131^173^159^148^128^128^139^145^140^139^153^138^274^000^045^023^250^162) (raw start=273 debugecc) ultracode
 } [269 143 159 253 85 40 149] debugIsEqual
 
+% Ultracode v1.0.0 (2016) G.6 has no figure of this symbol: its Figure G.6 shows the EC4 symbol of G.5; the
+% Figure G.6 of edit 65, v0.99c and v0.99d encodes two further [32] codewords (MCC 24 against the text's 22).
 (^129^131^173^159^148^128^128^139^145^140^139^153^138^274^000^045^023^250^162) (rev=1 raw start=273 dontdraw)
 [
     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
@@ -138,11 +215,344 @@
 
 
 %
+% Figures
+%
+
+% Ultracode 2023 Annex G.1 data; Figure D.2a), same (rev=2)
+(^275^132^248^111^133^092^075^095^140^162^184^206^057^033) (raw start=272 dontdraw)
+[
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+    9 0 1 9 0 6 1 6 6 5 5 6 6 3 3 5 5 1 5 9
+    9 9 3 9 0 5 3 1 5 3 6 5 3 6 1 1 3 6 1 9
+    9 0 5 9 0 3 6 3 1 1 5 3 5 5 3 3 6 3 5 9
+    9 9 3 9 0 5 5 1 3 6 6 6 3 1 6 1 3 5 1 9
+    9 0 6 9 0 3 1 6 6 5 5 3 5 6 5 3 6 6 5 9
+    9 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+    9 0 3 9 0 1 1 5 5 1 1 3 3 3 3 5 5 1 1 9
+    9 9 5 9 0 3 5 1 3 5 3 6 5 1 5 1 6 5 3 9
+    9 0 1 9 0 6 6 5 6 1 1 5 6 6 1 6 5 3 5 9
+    9 9 6 9 0 1 1 3 1 3 6 1 3 5 3 5 1 5 1 9
+    9 0 5 9 0 6 6 6 5 5 3 5 1 6 6 3 3 3 5 9
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+] eq_tmpl
+
+% Ultracode 2023 Figure G.1, same, with the Start Character [279] that the figure encodes; the text of G.1 gives [272], encoded in Figure D.2a)
+(^275^132^248^111^133^092^075^095^140^162^184^206^057^033) (raw start=279 dontdraw)
+[
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+    9 0 1 9 0 6 1 3 5 6 5 6 6 3 3 5 5 1 5 9
+    9 9 3 9 0 5 5 5 1 1 6 5 3 6 1 1 3 6 1 9
+    9 0 5 9 0 6 3 1 3 3 5 3 5 5 3 3 6 3 5 9
+    9 9 3 9 0 3 6 5 1 1 6 6 3 1 6 1 3 5 1 9
+    9 0 6 9 0 1 1 1 5 6 5 3 5 6 5 3 6 6 5 9
+    9 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+    9 0 3 9 0 1 1 6 1 1 1 3 3 3 3 5 5 1 1 9
+    9 9 5 9 0 3 5 3 5 5 3 6 5 1 5 1 6 5 3 9
+    9 0 1 9 0 6 3 1 6 1 1 5 6 6 1 6 5 3 5 9
+    9 9 6 9 0 1 1 6 1 3 6 1 3 5 3 5 1 5 1 9
+    9 0 5 9 0 6 5 1 3 5 3 5 1 6 6 3 3 3 5 9
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+] eq_tmpl
+
+% Ultracode 2023 Figure G.2, same, with the Start Character [256] that the figure encodes; the text of G.2 gives [257]
+(^256^046^151^078^210^205^208^257^005^148^028^072^002^167^072^193^083^075^211^076^065^032^205^256^119^197^085^214) (raw start=256 dontdraw)
+[
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+    9 0 0 9 0 6 1 5 1 5 1 5 6 1 5 3 3 5 5 0 5 9
+    9 9 0 9 0 3 5 6 5 6 5 6 3 5 3 1 1 6 6 9 1 9
+    9 0 0 9 0 6 3 5 6 5 6 5 6 1 1 5 5 3 3 0 5 9
+    9 9 1 9 0 3 5 1 3 6 5 6 5 6 5 6 1 6 1 9 1 9
+    9 0 6 9 0 5 1 6 5 5 6 1 1 5 1 3 3 5 3 0 5 9
+    9 9 5 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+    9 0 1 9 0 1 6 5 3 1 5 5 1 3 3 3 1 6 3 0 5 9
+    9 9 6 9 0 5 1 1 6 3 1 6 3 1 1 1 6 3 1 9 1 9
+    9 0 0 9 0 3 5 3 5 5 5 3 1 3 3 3 5 6 6 0 5 9
+    9 9 3 9 0 1 1 5 6 1 3 6 6 5 5 6 3 3 1 9 1 9
+    9 0 5 9 0 6 6 3 3 3 1 5 5 1 1 5 5 5 3 0 5 9
+    9 9 1 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+    9 0 3 9 0 6 3 1 1 6 3 5 5 1 5 5 1 3 6 0 1 9
+    9 9 5 9 0 1 6 3 5 3 1 6 1 3 6 6 5 6 1 9 3 9
+    9 0 0 9 0 5 3 6 6 6 5 5 3 1 1 5 3 1 3 0 5 9
+    9 9 0 9 0 3 1 1 1 3 1 3 6 5 5 6 5 3 1 9 3 9
+    9 0 0 9 0 1 6 5 6 5 6 1 5 3 6 3 1 6 6 0 1 9
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+] eq_tmpl
+
+% Ultracode 2023 Figure G.3, same
+(^224^229^236^232^248^228^045^247^229^227^267^140^162) (raw start=264 dontdraw)
+[
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+    9 0 1 9 0 6 5 5 6 5 5 6 6 6 1 6 6 5 9
+    9 9 6 9 0 5 3 3 3 3 6 1 3 3 5 1 5 1 9
+    9 0 1 9 0 1 5 1 5 5 5 5 1 5 6 5 1 6 9
+    9 9 3 9 0 5 3 3 3 3 6 3 3 3 5 6 6 5 9
+    9 0 6 9 0 6 6 5 6 1 5 1 5 5 3 5 5 3 9
+    9 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 9
+    9 0 3 9 0 1 3 5 6 1 1 6 6 6 6 6 5 1 9
+    9 9 5 9 0 3 1 6 5 3 3 1 1 1 3 1 1 3 9
+    9 0 6 9 0 6 5 3 3 6 1 5 6 5 5 5 3 5 9
+    9 9 3 9 0 1 6 5 6 5 6 6 3 6 3 6 1 1 9
+    9 0 5 9 0 5 1 3 1 6 3 5 5 3 1 1 3 5 9
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+] eq_tmpl
+
+% Ultracode 2023 Figures 1, 3b) and G.4, same
+(^001^074^041^019^006^168^270^212^059^106^143^252^131^018) (raw start=282 dontdraw)
+[
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+    9 0 1 9 0 6 5 6 3 1 5 1 1 1 6 1 5 3 5 9
+    9 9 3 9 0 5 3 1 6 5 6 3 5 3 5 6 1 6 1 9
+    9 0 5 9 0 6 1 6 1 3 5 1 6 5 3 3 3 5 5 9
+    9 9 3 9 0 5 5 5 5 5 6 3 3 1 1 6 5 1 1 9
+    9 0 6 9 0 3 1 3 3 3 5 6 1 3 6 3 1 3 5 9
+    9 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+    9 0 3 9 0 1 6 6 5 1 1 3 1 5 6 3 6 1 1 9
+    9 9 5 9 0 3 5 5 6 5 3 1 3 3 1 5 3 3 3 9
+    9 0 1 9 0 6 6 3 5 1 1 3 6 1 3 3 5 6 5 9
+    9 9 6 9 0 1 3 1 1 3 6 6 3 5 1 6 6 3 1 9
+    9 0 5 9 0 6 1 6 3 5 3 1 5 3 3 1 5 1 5 9
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+] eq_tmpl
+
+% Ultracode 2023 Figure G.5, same
+(^129^131^173^159^148^128^128^139^145^140^139^153^138^274^000^045^023^250^162) (raw start=273 dontdraw)
+[
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+    9 0 1 9 0 6 6 5 3 5 5 3 5 5 3 5 3 3 1 0 1 5 9
+    9 9 3 9 0 5 5 1 1 1 6 6 3 1 6 1 6 6 3 9 3 1 9
+    9 0 1 9 0 3 3 6 6 5 5 3 5 3 3 3 5 5 1 0 6 6 9
+    9 9 5 9 0 5 1 3 1 1 6 6 1 6 5 5 6 6 3 9 5 5 9
+    9 0 6 9 0 6 5 5 3 3 5 1 3 5 6 6 5 3 5 0 6 3 9
+    9 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 9
+    9 0 3 9 0 1 5 6 1 1 1 3 5 3 3 5 5 6 1 0 6 1 9
+    9 9 5 9 0 3 1 3 5 5 3 6 1 6 6 1 1 5 5 9 3 3 9
+    9 0 3 9 0 6 3 6 6 3 1 5 6 3 5 3 5 3 6 0 5 5 9
+    9 9 6 9 0 5 5 1 1 1 6 1 3 5 6 1 6 6 5 9 6 1 9
+    9 0 5 9 0 3 1 3 6 3 3 3 5 6 5 3 1 1 3 0 1 5 9
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+] eq_tmpl
+
+% Ultracode 2023 Figure G.6, same
+(^279^047^129^260^151^140^159^151^161^251^150^047^278^141^071^130^175^170^135^017^135^266^132^161^077^063^159^131^061^128^129^223^038^167^150^061^030^227^038^145^061^148^140^153^028^227^267^085^006^246^027^039) (raw start=274 dontdraw)
+[
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+    9 0 0 9 0 6 3 1 5 3 1 3 5 5 1 3 5 3 5 0 5 3 1 1 1 5 1 3 1 9
+    9 9 0 9 0 5 1 3 6 5 3 6 1 1 6 1 3 6 1 9 1 6 5 6 5 1 5 1 5 9
+    9 0 0 9 0 3 6 5 5 1 5 3 3 6 1 3 1 5 6 0 6 3 6 5 6 3 1 6 1 9
+    9 9 1 9 0 6 5 6 6 6 1 6 1 5 3 1 6 3 5 9 3 5 1 1 1 6 6 1 6 9
+    9 0 3 9 0 1 1 1 1 5 6 1 3 1 5 6 1 5 1 0 5 6 3 3 3 5 5 3 3 9
+    9 9 6 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+    9 0 3 9 0 1 3 6 6 1 6 6 5 6 6 3 3 6 3 0 3 3 5 1 5 5 6 1 1 9
+    9 9 6 9 0 6 6 3 5 6 5 5 1 3 5 6 6 5 1 9 6 6 3 5 1 1 1 3 5 9
+    9 0 0 9 0 3 5 1 3 5 6 1 6 5 6 3 5 1 5 0 5 3 1 3 3 3 5 5 6 9
+    9 9 3 9 0 5 6 3 1 3 3 3 3 6 1 6 3 6 1 9 1 6 5 1 5 1 6 1 1 9
+    9 0 1 9 0 1 5 6 3 6 1 5 5 3 5 5 5 3 5 0 3 1 1 5 6 3 1 3 5 9
+    9 9 3 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+    9 0 6 9 0 3 5 5 6 5 1 5 5 5 5 5 1 3 1 0 1 6 5 6 1 5 6 6 1 9
+    9 9 5 9 0 5 6 1 3 6 6 1 1 1 1 3 3 6 6 9 6 1 1 1 6 1 5 3 3 9
+    9 0 0 9 0 3 1 3 1 5 1 5 5 5 3 5 6 5 5 0 5 5 5 5 5 5 1 5 5 9
+    9 9 0 9 0 1 6 1 3 6 3 3 3 1 1 3 1 1 1 9 1 1 1 6 1 6 6 1 3 9
+    9 0 0 9 0 5 3 5 5 5 5 1 1 6 5 1 6 5 6 0 3 6 6 1 3 1 5 6 6 9
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+] eq_tmpl
+
+% Ultracode v1.0.0 (2016) Figure G.5 (also edit 65, v0.99c, v0.99d), not same, the DCC tiles are those of the
+% draft v0.98 Table B.1 rather than this edition's Table B.1; figure's symbol kept below for reference
+% (^067^052^280^222^241^181^114^282^168^149^151^173^192^052^280^222^258^214^050^282^048) (rev=1 raw start=274 eclevel=EC2 dontdraw)
+% [
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+%     9 0 3 9 0 6 1 1 6 3 5 1 6 6 3 5 5 5 6 0 6 1 1 9
+%     9 9 5 9 0 5 3 6 3 6 6 6 5 3 5 3 1 6 5 9 3 6 6 9
+%     9 0 6 9 0 3 5 1 5 1 5 5 6 1 6 1 5 1 6 0 6 1 1 9
+%     9 9 1 9 0 6 1 3 1 3 6 6 3 6 5 5 3 5 3 9 5 5 3 9
+%     9 0 6 9 0 1 5 6 6 6 5 1 5 1 1 3 1 3 5 0 3 6 6 9
+%     9 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+%     9 0 1 9 0 1 5 3 1 1 1 1 6 5 6 5 5 1 6 0 6 6 1 9
+%     9 9 3 9 0 5 6 6 3 5 3 6 1 3 5 1 3 6 1 9 1 5 3 9
+%     9 0 6 9 0 1 1 1 6 3 1 3 5 6 6 5 5 3 5 0 3 6 5 9
+%     9 9 3 9 0 3 3 5 1 1 6 1 1 1 5 1 1 1 1 9 1 5 1 9
+%     9 0 6 9 0 5 5 3 6 6 3 3 5 6 3 3 3 3 5 0 6 3 5 9
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+% ] eq_tmpl
+(^067^052^280^222^241^181^114^282^168^149^151^173^192^052^280^222^258^214^050^282^048) (rev=1 raw start=274 eclevel=EC2 dontdraw)
+[
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+    9 0 5 9 0 6 1 1 6 3 5 1 6 6 3 5 5 5 6 0 6 1 1 9
+    9 9 6 9 0 5 3 6 3 6 6 6 5 3 5 3 1 6 5 9 3 6 6 9
+    9 0 3 9 0 3 5 1 5 1 5 5 6 1 6 1 5 1 6 0 6 1 1 9
+    9 9 6 9 0 6 1 3 1 3 6 6 3 6 5 5 3 5 3 9 5 5 3 9
+    9 0 3 9 0 1 5 6 6 6 5 1 5 1 1 3 1 3 5 0 3 6 6 9
+    9 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+    9 0 6 9 0 1 5 3 1 1 1 1 6 5 6 5 5 1 6 0 6 6 1 9
+    9 9 5 9 0 5 6 6 3 5 3 6 1 3 5 1 3 6 1 9 1 5 3 9
+    9 0 1 9 0 1 1 1 6 3 1 3 5 6 6 5 5 3 5 0 3 6 5 9
+    9 9 6 9 0 3 3 5 1 1 6 1 1 1 5 1 1 1 1 9 1 5 1 9
+    9 0 1 9 0 5 5 3 6 6 3 3 5 6 3 3 3 3 5 0 6 3 5 9
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+] eq_tmpl
+
+% Ultracode v1.0.0 (2016) G.5 text (EC4), drawn as its Figure G.6 (also edit 65 Figure G.6 image), not same, DCC tiles
+% of the draft v0.98 Table B.1; figure's symbol kept below for reference
+% (^067^052^280^222^241^181^114^282^168^149^151^173^192^052^280^222^258^214^050^282^048) (rev=1 raw start=274 eclevel=EC4 dontdraw)
+% [
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+%     9 0 3 9 0 6 1 3 5 6 3 6 5 1 6 6 3 5 5 0 5 6 6 1 1 9
+%     9 9 6 9 0 5 5 5 3 5 1 5 6 6 5 3 5 3 1 9 6 5 3 6 6 9
+%     9 0 1 9 0 3 3 6 1 6 5 3 5 5 6 1 6 1 5 0 1 6 6 1 1 9
+%     9 9 5 9 0 6 1 3 5 1 1 1 6 6 3 6 5 5 3 9 5 3 5 5 3 9
+%     9 0 6 9 0 1 3 5 3 3 5 5 5 1 5 1 1 3 1 0 3 5 3 6 6 9
+%     9 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+%     9 0 5 9 0 1 1 6 6 6 3 1 1 1 6 5 6 5 5 0 1 6 6 6 1 9
+%     9 9 6 9 0 5 6 5 1 5 6 5 3 6 1 3 5 1 3 9 6 1 1 5 3 9
+%     9 0 3 9 0 1 1 1 3 1 5 3 5 3 5 6 6 5 5 0 3 5 3 6 5 9
+%     9 9 5 9 0 3 3 3 6 3 3 6 1 1 1 1 5 1 1 9 1 1 1 5 3 9
+%     9 0 1 9 0 5 5 1 3 1 5 1 6 3 5 6 3 3 3 0 3 5 6 3 6 9
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+% ] eq_tmpl
+(^067^052^280^222^241^181^114^282^168^149^151^173^192^052^280^222^258^214^050^282^048) (rev=1 raw start=274 eclevel=EC4 dontdraw)
+[
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+    9 0 5 9 0 6 1 3 5 6 3 6 5 1 6 6 3 5 5 0 5 6 6 1 1 9
+    9 9 6 9 0 5 5 5 3 5 1 5 6 6 5 3 5 3 1 9 6 5 3 6 6 9
+    9 0 5 9 0 3 3 6 1 6 5 3 5 5 6 1 6 1 5 0 1 6 6 1 1 9
+    9 9 6 9 0 6 1 3 5 1 1 1 6 6 3 6 5 5 3 9 5 3 5 5 3 9
+    9 0 3 9 0 1 3 5 3 3 5 5 5 1 5 1 1 3 1 0 3 5 3 6 6 9
+    9 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+    9 0 6 9 0 1 1 6 6 6 3 1 1 1 6 5 6 5 5 0 1 6 6 6 1 9
+    9 9 5 9 0 5 6 5 1 5 6 5 3 6 1 3 5 1 3 9 6 1 1 5 3 9
+    9 0 6 9 0 1 1 1 3 1 5 3 5 3 5 6 6 5 5 0 3 5 3 6 5 9
+    9 9 3 9 0 3 3 3 6 3 3 6 1 1 1 1 5 1 1 9 1 1 1 5 3 9
+    9 0 1 9 0 5 5 1 3 1 5 1 6 3 5 6 3 3 3 0 3 5 6 3 6 9
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+] eq_tmpl
+
+% Ultracode v1.0.0 edit 65 / v0.99c / v0.99d Figure G.4a, not same, DCC tiles of the draft v0.98 Table B.1;
+% figure's symbol kept below for reference
+% (^001^074^041^019^006^168^270^212^059^106^143^252^130^214) (rev=1 raw start=282 dontdraw)
+% [
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+%     9 0 3 9 0 6 5 1 6 3 5 1 1 1 6 1 5 3 5 9
+%     9 9 1 9 0 5 3 3 1 5 6 3 5 3 5 6 1 6 1 9
+%     9 0 5 9 0 6 1 6 5 1 5 1 6 5 3 3 3 3 5 9
+%     9 9 1 9 0 5 5 3 1 5 6 3 3 1 1 6 5 6 1 9
+%     9 0 5 9 0 3 1 1 5 1 5 6 1 3 6 3 1 5 5 9
+%     9 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+%     9 0 5 9 0 1 6 3 5 1 1 3 1 5 6 3 6 6 1 9
+%     9 9 6 9 0 3 5 5 6 5 3 1 3 3 1 5 3 1 3 9
+%     9 0 1 9 0 6 6 1 1 1 1 3 6 1 3 3 5 3 5 9
+%     9 9 6 9 0 1 5 5 3 3 6 6 3 5 1 6 6 1 1 9
+%     9 0 1 9 0 6 3 3 6 5 3 1 5 3 3 1 5 6 5 9
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+% ] eq_tmpl
+(^001^074^041^019^006^168^270^212^059^106^143^252^130^214) (rev=1 raw start=282 dontdraw)
+[
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+    9 0 5 9 0 6 5 1 6 3 5 1 1 1 6 1 5 3 5 9
+    9 9 6 9 0 5 3 3 1 5 6 3 5 3 5 6 1 6 1 9
+    9 0 1 9 0 6 1 6 5 1 5 1 6 5 3 3 3 3 5 9
+    9 9 5 9 0 5 5 3 1 5 6 3 3 1 1 6 5 6 1 9
+    9 0 3 9 0 3 1 1 5 1 5 6 1 3 6 3 1 5 5 9
+    9 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+    9 0 6 9 0 1 6 3 5 1 1 3 1 5 6 3 6 6 1 9
+    9 9 3 9 0 3 5 5 6 5 3 1 3 3 1 5 3 1 3 9
+    9 0 5 9 0 6 6 1 1 1 1 3 6 1 3 3 5 3 5 9
+    9 9 3 9 0 1 5 5 3 3 6 6 3 5 1 6 6 1 1 9
+    9 0 1 9 0 6 3 3 6 5 3 1 5 3 3 1 5 6 5 9
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+] eq_tmpl
+
+% Ultracode v1.0.0 (2016) Figure G.4b, not same, DCC tiles of the draft v0.98 Table B.1 and no secondary vertical
+% clock track at interior column 15 (required by 6.9.3); figure's symbol kept below for reference
+% (^280^268^276^054^086^074^074^001^232^082^234^015^220^266^214^282^088) (rev=1 raw start=272 dontdraw)
+% [
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+%     9 0 3 9 0 6 6 5 5 6 5 6 6 3 3 6 6 6 6 3 9
+%     9 9 1 9 0 5 5 3 3 5 6 5 5 1 1 1 1 1 1 1 9
+%     9 0 5 9 0 3 3 1 6 1 5 6 3 6 3 6 6 3 3 6 9
+%     9 9 6 9 0 5 6 6 3 6 6 3 6 1 6 3 5 6 1 3 9
+%     9 0 3 9 0 3 5 1 6 3 5 5 5 5 1 5 3 5 6 5 9
+%     9 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 9
+%     9 0 3 9 0 1 6 6 5 1 1 6 1 3 1 3 1 6 6 1 9
+%     9 9 5 9 0 3 3 3 6 5 3 5 6 1 3 1 3 5 5 3 9
+%     9 0 6 9 0 6 1 5 3 1 1 3 3 3 1 5 6 1 6 5 9
+%     9 9 3 9 0 3 6 1 6 6 6 1 1 6 3 6 1 6 5 1 9
+%     9 0 5 9 0 6 5 5 1 3 3 3 6 1 6 1 3 3 3 5 9
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+% ] eq_tmpl
+(^280^268^276^054^086^074^074^001^232^082^234^015^220^266^214^282^088) (rev=1 raw start=272 dontdraw)
+[
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+    9 0 5 9 0 6 6 5 5 6 5 6 6 3 3 6 6 6 6 0 3 9
+    9 9 6 9 0 5 5 3 3 5 6 5 5 1 1 1 1 1 1 9 1 9
+    9 0 3 9 0 3 3 1 6 1 5 6 3 6 3 6 6 3 3 0 6 9
+    9 9 1 9 0 5 6 6 3 6 6 3 6 1 6 3 5 6 1 9 3 9
+    9 0 3 9 0 3 5 1 6 3 5 5 5 5 1 5 3 5 6 0 5 9
+    9 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+    9 0 6 9 0 1 6 6 5 1 1 6 1 3 1 3 1 6 6 0 1 9
+    9 9 3 9 0 3 3 3 6 5 3 5 6 1 3 1 3 5 5 9 3 9
+    9 0 6 9 0 6 1 5 3 1 1 3 3 3 1 5 6 1 6 0 5 9
+    9 9 3 9 0 3 6 1 6 6 6 1 1 6 3 6 1 6 5 9 1 9
+    9 0 1 9 0 6 5 5 1 3 3 3 6 1 6 1 3 3 3 0 5 9
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+] eq_tmpl
+
+% Ultracode v1.0.0 (2016) Figure G.4d, not same, DCC tiles of the draft v0.98 Table B.1 and no secondary vertical
+% clock track at interior column 15 (required by 6.9.3); figure's symbol kept below for reference
+% (^104^116^116^112^115^058^047^047^097^105^109^103^108^111^098^097^108^046^111^114^103^047^106^099^114^118^051^116^088) (rev=1 raw start=272 dontdraw)
+% [
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+%     9 0 0 9 0 6 6 5 3 5 3 3 1 3 3 3 3 3 3 3 9
+%     9 9 0 9 0 5 1 3 1 6 5 5 6 5 5 5 5 5 6 1 9
+%     9 0 0 9 0 3 5 5 6 5 6 6 1 6 6 6 6 3 1 6 9
+%     9 9 1 9 0 5 1 1 1 6 5 5 3 1 3 1 5 6 3 3 9
+%     9 0 3 9 0 3 5 6 5 5 6 3 5 5 1 3 1 1 5 5 9
+%     9 9 6 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 9
+%     9 0 3 9 0 1 6 6 5 1 3 1 3 3 3 1 3 3 1 5 9
+%     9 9 6 9 0 5 5 5 6 3 5 6 5 5 5 5 5 5 6 1 9
+%     9 0 0 9 0 3 6 6 3 5 6 3 1 3 1 6 3 1 1 5 9
+%     9 9 6 9 0 5 3 1 1 1 5 6 5 1 5 5 1 6 6 1 9
+%     9 0 1 9 0 1 5 3 3 3 6 1 3 6 6 6 6 1 5 5 9
+%     9 9 3 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 9
+%     9 0 6 9 0 6 5 1 1 3 3 1 3 3 3 3 1 3 3 1 9
+%     9 9 5 9 0 1 3 3 5 5 5 6 5 5 5 5 6 5 5 3 9
+%     9 0 0 9 0 6 6 1 6 3 6 1 3 6 1 6 1 6 6 5 9
+%     9 9 0 9 0 1 3 5 3 5 3 3 5 1 5 3 3 5 5 3 9
+%     9 0 0 9 0 5 6 3 1 1 5 5 6 3 3 1 5 1 6 1 9
+%     9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+% ] eq_tmpl
+(^104^116^116^112^115^058^047^047^097^105^109^103^108^111^098^097^108^046^111^114^103^047^106^099^114^118^051^116^088) (rev=1 raw start=272 dontdraw)
+[
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+    9 0 0 9 0 6 6 5 3 5 3 3 1 3 3 3 3 3 3 0 3 9
+    9 9 0 9 0 5 1 3 1 6 5 5 6 5 5 5 5 5 6 9 1 9
+    9 0 0 9 0 3 5 5 6 5 6 6 1 6 6 6 6 3 1 0 6 9
+    9 9 5 9 0 5 1 1 1 6 5 5 3 1 3 1 5 6 3 9 3 9
+    9 0 3 9 0 3 5 6 5 5 6 3 5 5 1 3 1 1 5 0 5 9
+    9 9 1 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+    9 0 5 9 0 1 6 6 5 1 3 1 3 3 3 1 3 3 1 0 5 9
+    9 9 3 9 0 5 5 5 6 3 5 6 5 5 5 5 5 5 6 9 1 9
+    9 0 0 9 0 3 6 6 3 5 6 3 1 3 1 6 3 1 1 0 5 9
+    9 9 6 9 0 5 3 1 1 1 5 6 5 1 5 5 1 6 6 9 1 9
+    9 0 1 9 0 1 5 3 3 3 6 1 3 6 6 6 6 1 5 0 5 9
+    9 9 5 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9 0 9
+    9 0 6 9 0 6 5 1 1 3 3 1 3 3 3 3 1 3 3 0 1 9
+    9 9 1 9 0 1 3 3 5 5 5 6 5 5 5 5 6 5 5 9 3 9
+    9 0 0 9 0 6 6 1 6 3 6 1 3 6 1 6 1 6 6 0 5 9
+    9 9 0 9 0 1 3 5 3 5 3 3 5 1 5 3 3 5 5 9 3 9
+    9 0 0 9 0 5 6 3 1 1 5 5 6 3 3 1 5 1 6 0 1 9
+    9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9
+] eq_tmpl
+
+
+%
 % Error tests
 %
 
-% Input too long
-2501 string (dontdraw) /bwipp.ultracodeinputTooLong er_tmpl
+% Input too long (raw input guard, before parseinput)
+2501 string (dontdraw) /bwipp.ultracodeInputTooLong er_tmpl
+
+% Input too long (post-parse guard: any input larger than the absolute symbol capacity)
+{ 559 string 0 1 558 { 1 index exch 49 put } for (dontdraw) ultracode } /bwipp.ultracodeInputTooLong isError
 
 % Invalid revision (valid: 1-2)
 (TEST) (rev=0 dontdraw) /bwipp.ultracodeInvalidRevision er_tmpl
@@ -163,11 +573,196 @@
 (^285) (raw dontdraw) /bwipp.ultracodeBadRawCodeword er_tmpl
 (^999) (raw dontdraw) /bwipp.ultracodeBadRawCodeword er_tmpl
 
-% Data too long for symbol
-{ 300 string 0 1 299 { 1 index exch 65 put } for (dontdraw) ultracode } /bwipp.ultracodeNoValidSymbol isError
+% Data within absolute bound but exceeding the default eclevel's capacity
+{ 260 string 0 1 259 { 1 index exch 200 put } for (dontdraw) ultracode } /bwipp.ultracodeNoValidSymbol isError
+
+% Capacity at each eclevel: Max C of Table 14 less the Start Character, MCC and ACC
+/str200 { dup string exch 1 sub 0 1 3 -1 roll { 1 index exch 200 put } for } def  % n -> n bytes of value 200
+{ 263 str200 (dontdraw eclevel=EC1) ultracode /pixs get length 0 gt } true isEqual
+{ 264 str200 (dontdraw eclevel=EC1) ultracode } /bwipp.ultracodeNoValidSymbol isError
+{ 252 str200 (dontdraw eclevel=EC2) ultracode /pixs get length 0 gt } true isEqual
+{ 253 str200 (dontdraw eclevel=EC2) ultracode } /bwipp.ultracodeNoValidSymbol isError
+{ 234 str200 (dontdraw eclevel=EC3) ultracode /pixs get length 0 gt } true isEqual
+{ 235 str200 (dontdraw eclevel=EC3) ultracode } /bwipp.ultracodeNoValidSymbol isError
+{ 220 str200 (dontdraw eclevel=EC4) ultracode /pixs get length 0 gt } true isEqual
+{ 221 str200 (dontdraw eclevel=EC4) ultracode } /bwipp.ultracodeNoValidSymbol isError
+{ 202 str200 (dontdraw eclevel=EC5) ultracode /pixs get length 0 gt } true isEqual
+{ 203 str200 (dontdraw eclevel=EC5) ultracode } /bwipp.ultracodeNoValidSymbol isError
 
 (TEST) (eclevel=EC0 dontdraw) /bwipp.ultracodeInvalidErrorCorrectionLevel er_tmpl
 (TEST) (eclevel=EC7 dontdraw) /bwipp.ultracodeInvalidErrorCorrectionLevel er_tmpl
 
 % strictspec smoke test
 { 0 0 moveto (Awesome colours!) (eclevel=EC2 strictspec xdim=0.330) ultracode true } true isEqual
+
+%
+% Structured Append Group (Ultracode 2023 section 7.4): SCR type 70*2 + 8*(n-1) + (x-1), signalled by Link1 in the ACC
+%
+{
+    (ABC) (sampos=3 samtotal=7 debugcws) ultracode  % SCR parameter 50 for the third of seven, as in the example
+} [190 65 66 67] debugIsEqual
+{ (ABC) (sampos=3 samtotal=7 dontdraw) ultracode /pixs get } (^190^065^066^067) (raw start=256 link1=1 dontdraw) ultracode /pixs get isEqual
+
+(ABC) (samtotal=2 dontdraw) /bwipp.ultracodeSAMincomplete er_tmpl
+(ABC) (sampos=1 dontdraw) /bwipp.ultracodeSAMincomplete er_tmpl
+(ABC) (sampos=1 samtotal=1 dontdraw) /bwipp.ultracodeBadSAMtotal er_tmpl
+(ABC) (sampos=1 samtotal=9 dontdraw) /bwipp.ultracodeBadSAMtotal er_tmpl
+(ABC) (sampos=0 samtotal=2 dontdraw) /bwipp.ultracodeBadSAMpos er_tmpl
+(ABC) (sampos=3 samtotal=2 dontdraw) /bwipp.ultracodeBadSAMpos er_tmpl
+(ABC) (rev=1 eclevel=EC0 sampos=1 samtotal=2 dontdraw) /bwipp.ultracodeSAMunavailable er_tmpl
+(^065) (raw sampos=1 samtotal=2 dontdraw) /bwipp.ultracodeSAMunavailable er_tmpl
+(^FNC101) (parsefnc sampos=1 samtotal=2 dontdraw) /bwipp.ultracodeSAMfnc1 er_tmpl
+(A^FNC3) (parsefnc sampos=1 samtotal=2 dontdraw) /bwipp.ultracodeSAMfnc3 er_tmpl
+(Awesome colours) (raw start=-2 dontdraw) /bwipp.ultracodeBadStart er_tmpl
+(Awesome colours) (raw start=283 dontdraw) /bwipp.ultracodeBadStart er_tmpl
+(Awesome colours) (link1=2 dontdraw) /bwipp.ultracodeBadLink1 er_tmpl
+(Awesome colours) (link1=-1 dontdraw) /bwipp.ultracodeBadLink1 er_tmpl
+
+% FNC1 in second position is not available
+{ (^FNC@TABC) (parsefnc dontdraw) ultracode } /bwipp.unknownFNC isError
+
+
+%
+% High-level encodation, ISO/IEC CD 25449:2026
+%
+
+% Figure G.5, same: the Start Character [273] implies the leading FNC1
+{ (^FNC101034531200000111712112510ABCD1234) (parsefnc debugcws) ultracode }
+[129 131 173 159 148 128 128 139 145 140 139 153 138 274 0 45 23 250 162] debugIsEqual
+{ (^FNC101034531200000111712112510ABCD1234) (parsefnc dontdraw) ultracode /pixs get }
+(^129^131^173^159^148^128^128^139^145^140^139^153^138^274^000^045^023^250^162) (raw start=273 dontdraw) ultracode /pixs get isEqual
+
+% Figure G.1, not same: the figure starts in Numeric Submode with [272], whose implied ECI \000003 conflicts with
+% Symbology Identifier ]u0; BWIPP starts with [256] and latches to Numeric Submode, one codeword longer
+% [275 132 248 111 133 92 75 95 140 162 184 206 57 33]
+{ (ULTRACODE_123456789!) (debugcws) ultracode }
+[267 276 132 248 111 133 92 75 267 155 151 173 195 217 33] debugIsEqual
+{ (ULTRACODE_123456789!) (dontdraw) ultracode /pixs get }
+(^267^276^132^248^111^133^092^075^267^155^151^173^195^217^033) (raw start=256 dontdraw) ultracode /pixs get isEqual
+
+% Figure G.2, not same but of equal length: the figure encodes 'A' in C43 and 'H' as a byte, BWIPP the reverse
+% [256 46 151 78 210 205 208 257 5 148 28 72 2 167 72 193 83 75 211 76 65 32 205 256 119 197 85 214]
+{ (HEIMAS^205^208A KENNARAH^193SK^211LA ^205SLANDS) (parse debugcws) ultracode }
+[256 46 151 78 210 205 208 65 257 237 164 87 62 111 138 193 83 75 211 76 65 32 205 256 119 197 85 214] debugIsEqual
+{ (HEIMAS^205^208A KENNARAH^193SK^211LA ^205SLANDS) (parse dontdraw) ultracode /pixs get }
+(^256^046^151^078^210^205^208^065^257^237^164^087^062^111^138^193^083^075^211^076^065^032^205^256^119^197^085^214) (raw start=256 dontdraw) ultracode /pixs get isEqual
+
+% The Start Character is always [256]
+{ (123456) (debugcws) ultracode } [267 140 162 184] debugIsEqual
+{ (123456) (dontdraw) ultracode /pixs get } (^267^140^162^184) (raw start=256 dontdraw) ultracode /pixs get isEqual
+{ (123456) (sampos=1 samtotal=2 debugcws) ultracode } [148 267 140 162 184] debugIsEqual
+
+% Numeric Submode, C43 groups from it and from Primary Mode, a mid-message FNC1
+{ (Item 12345, Lot ab-77/Q) (debugcws) ultracode }
+[73 116 101 109 260 240 73 194 234 272 44 78 34 130 227 0 81 260 243 266 125] debugIsEqual
+{ (https://example.com/abc?x=1) (debugcws) ultracode }
+[104 266 127 149 122 23 177 204 1 249 72 244 15 82 177 10 17 131 222 117] debugIsEqual
+{ (^FNC10109521234543213^FNC110ABC) (parsefnc debugcws) ultracode }
+[129 137 180 140 162 182 160 141 272 138 65 66 67] debugIsEqual
+
+% URL fragments are encoded character by character, since a Set 3 macro disables ECI transmission and Structured Append
+{ (https://www.example.com/index.html) (debugcws) ultracode }
+[104 266 127 149 122 23 180 131 149 255 150 239 100 12 242 269 82 233 85 200 156 133 126 126] debugIsEqual
+
+% An ISO/IEC 15434 Format 06 message: [270] in the first data position, from Primary Mode
+{ ([\)>^03006^029ABC123^030^004) (parse debugcws) ultracode } [270 256 0 45 181 114] debugIsEqual
+{ ([\)>^03006^029ABC123^030^004) (parse dontdraw) ultracode /pixs get }
+(^270^256^000^045^181^114) (raw start=256 dontdraw) ultracode /pixs get isEqual
+% but not in a Structured Append group
+{ ([\)>^03006^029A^030^004) (parse sampos=1 samtotal=2 debugcws) ultracode } [148 91 41 62 30 48 54 29 65 30 4] debugIsEqual
+
+% ECI and FNC3 in Primary Mode
+{ (^ECI000026A) (parsefnc debugcws) ultracode } [273 154 65] debugIsEqual
+
+% Compaction applies to byte values whatever ECI is in effect
+{ (^ECI000026ABCDEFGHIJ0123456789) (parsefnc debugcws) ultracode }
+[273 154 267 276 0 45 20 84 40 123 63 20 151 173 195 217] debugIsEqual
+{ (abc^ECI000007defghi) (parsefnc debugcws) ultracode } [97 98 99 273 135 262 20 84 40 123] debugIsEqual
+{ (^FNC3ABC) (parsefnc debugcws) ultracode } [269 65 66 67] debugIsEqual
+(^ECI811800A) (parsefnc dontdraw) /bwipp.ultracodeBadECI er_tmpl
+(^FNC101^ECI000026A) (parsefnc dontdraw) /bwipp.ultracodeECIwithFNC1 er_tmpl
+(^ECI000026^FNC101) (parsefnc dontdraw) /bwipp.ultracodeECIwithFNC1 er_tmpl
+
+% FNC1 in second position has no defined transmission; data positions do not count ECIs
+(A^FNC1BC) (parsefnc dontdraw) /bwipp.ultracodeFNC1secondPosition er_tmpl
+(^ECI000026A^FNC1B) (parsefnc dontdraw) /bwipp.ultracodeFNC1secondPosition er_tmpl
+(A^ECI000026^FNC1B) (parsefnc dontdraw) /bwipp.ultracodeFNC1secondPosition er_tmpl
+{ (AB^FNC1C) (parsefnc dontdraw) ultracode pop true } true isEqual
+
+% Revision 1 uses Start Character [257] without compaction
+(^ECI000026A) (rev=1 parsefnc dontdraw) /bwipp.ultracodeECIrev1 er_tmpl
+{ (ABC123) (rev=1 debugcws) ultracode } [65 66 67 49 50 51] debugIsEqual
+
+% A Start Character can only be given with raw codewords or revision 1
+(ABC) (start=256 dontdraw) /bwipp.ultracodeStartWithoutRaw er_tmpl
+
+% The link1 flag is set by the encoder unless the codewords are raw
+(ABC) (link1=1 dontdraw) /bwipp.ultracodeLink1WithoutRaw er_tmpl
+(ABC) (rev=1 link1=1 dontdraw) /bwipp.ultracodeLink1WithoutRaw er_tmpl
+
+% Associated Data Carrier: SCR type 70*0 + type, signalled by Link1
+{ (ABC) (adctype=7 debugcws) ultracode } [7 65 66 67] debugIsEqual
+{ (ABC) (adctype=7 dontdraw) ultracode /pixs get } (^007^065^066^067) (raw start=256 link1=1 dontdraw) ultracode /pixs get isEqual
+{ (ABC) (adctype=0 debugcws) ultracode } [0 65 66 67] debugIsEqual
+{ (ABC) (adctype=69 debugcws) ultracode } [69 65 66 67] debugIsEqual
+{ (ABC) (rev=1 adctype=50 debugcws) ultracode } [50 65 66 67] debugIsEqual
+{ (ABC) (adctype=9 debugcws) ultracode } [9 65 66 67] debugIsEqual
+{ (ABC) (adctype=20 debugcws) ultracode } [20 65 66 67] debugIsEqual
+{ (ABC) (adctype=34 debugcws) ultracode } [34 65 66 67] debugIsEqual
+{ (ABC) (adctype=40 debugcws) ultracode } [40 65 66 67] debugIsEqual
+{ (ABC) (adctype=45 debugcws) ultracode } [45 65 66 67] debugIsEqual
+{ (ABC) (adctype=60 debugcws) ultracode } [60 65 66 67] debugIsEqual
+% Reserved by Table 11, or out of range
+(ABC) (adctype=10 dontdraw) /bwipp.ultracodeBadADCtype er_tmpl
+(ABC) (adctype=19 dontdraw) /bwipp.ultracodeBadADCtype er_tmpl
+(ABC) (adctype=35 dontdraw) /bwipp.ultracodeBadADCtype er_tmpl
+(ABC) (adctype=39 dontdraw) /bwipp.ultracodeBadADCtype er_tmpl
+(ABC) (adctype=46 dontdraw) /bwipp.ultracodeBadADCtype er_tmpl
+(ABC) (adctype=49 dontdraw) /bwipp.ultracodeBadADCtype er_tmpl
+(ABC) (adctype=51 dontdraw) /bwipp.ultracodeBadADCtype er_tmpl
+(ABC) (adctype=59 dontdraw) /bwipp.ultracodeBadADCtype er_tmpl
+(ABC) (adctype=70 dontdraw) /bwipp.ultracodeBadADCtype er_tmpl
+(ABC) (adctype=-2 dontdraw) /bwipp.ultracodeBadADCtype er_tmpl
+% The Symbol Control Region holds one SCR type
+(ABC) (adctype=7 sampos=1 samtotal=2 dontdraw) /bwipp.ultracodeADCwithSAM er_tmpl
+(^065) (adctype=7 raw dontdraw) /bwipp.ultracodeADCwithRaw er_tmpl
+
+% Symbol size: Table 1 Models of 2 to 5 rows, columns D including secondary vertical clock tracks
+{ [ (ABC) (rows=5 dontdraw) ultracode dup /pixx get exch /pixy get ] } [35 31] debugIsEqual
+{ [ (ABC) (columns=21 dontdraw) ultracode dup /pixx get exch /pixy get ] } [27 13] debugIsEqual
+{ [ (ABC) (columns=22 dontdraw) ultracode dup /pixx get exch /pixy get ] } [28 19] debugIsEqual
+{ [ (ABC) (rows=4 columns=22 dontdraw) ultracode dup /pixx get exch /pixy get ] } [28 25] debugIsEqual
+{ [ (ABCDEFGHIJ) (rows=3 columns=13 dontdraw) ultracode dup /pixx get exch /pixy get ] } [19 19] debugIsEqual
+{ [ (ABC) (rows=5 columns=60 dontdraw) ultracode dup /pixx get exch /pixy get ] } [66 31] debugIsEqual
+(ABC) (rows=1 dontdraw) /bwipp.ultracodeInvalidRows er_tmpl
+(ABC) (rows=6 dontdraw) /bwipp.ultracodeInvalidRows er_tmpl
+(ABC) (columns=4 dontdraw) /bwipp.ultracodeInvalidColumns er_tmpl
+(ABC) (columns=61 dontdraw) /bwipp.ultracodeInvalidColumns er_tmpl
+(ABC) (columns=15 dontdraw) /bwipp.ultracodeInvalidColumns er_tmpl
+(ABC) (columns=31 dontdraw) /bwipp.ultracodeInvalidColumns er_tmpl
+(ABC) (columns=47 dontdraw) /bwipp.ultracodeInvalidColumns er_tmpl
+(ABC) (rows=2 columns=22 dontdraw) /bwipp.ultracodeInvalidColumns er_tmpl
+(ABC) (rows=4 columns=21 dontdraw) /bwipp.ultracodeInvalidColumns er_tmpl
+(ABC) (rows=2 columns=5 dontdraw) /bwipp.ultracodeNoValidSymbol er_tmpl
+
+% The error correction level is raised to fill the symbol unless fixedeclevel is given
+{ { (A) (eclevel=EC1 debugecc) ultracode } stopped pop $error /errorinfo get length } 7 isEqual
+{ { (A) (eclevel=EC1 fixedeclevel debugecc) ultracode } stopped pop $error /errorinfo get length } 6 isEqual
+{ { (ABC) (rows=5 debugecc) ultracode } stopped pop $error /errorinfo get length } 13 isEqual
+{ { (ABC) (rows=5 fixedeclevel debugecc) ultracode } stopped pop $error /errorinfo get length } 7 isEqual
+{ { (ABC) (columns=21 debugecc) ultracode } stopped pop $error /errorinfo get length } 13 isEqual
+% Revision 1 keeps the requested level
+{ { (ABC) (rev=1 rows=5 debugecc) ultracode } stopped pop $error /errorinfo get length } 7 isEqual
+
+% Spec modes and dotty rendering with the colour map
+(ABC) (strictspec dontdraw) /bwipp.renderNeedXnom er_tmpl
+{ (ABC) (loosespec dontdraw) ultracode /pixx get } 14 isEqual
+{ 0 0 moveto (ABC) (dotty) ultracode true } true isEqual
+{ 0 0 moveto (ABC) (dotty inkspread=0.3 strictspec xdim=0.5) ultracode true } true isEqual
+
+% Reader initialisation leads with FNC3, the first codeword after the Start Sequence
+{ (ABC123) (readerinit dontdraw) ultracode /pixs get } (^FNC3ABC123) (parsefnc dontdraw) ultracode /pixs get isEqual
+{ (^065^066) (raw readerinit dontdraw) ultracode /pixs get } (^269^065^066) (raw dontdraw) ultracode /pixs get isEqual
+{ (^065^066) (raw readerinit link1=1 dontdraw) ultracode } /bwipp.ultracodeReaderinitLink1 isError
+{ (^FNC1ABC) (parsefnc readerinit dontdraw) ultracode } /bwipp.ultracodeReaderinitFNC1 isError
+{ (ABC) (readerinit sampos=1 samtotal=2 dontdraw) ultracode } /bwipp.ultracodeSAMfnc3 isError

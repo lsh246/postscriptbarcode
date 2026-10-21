@@ -410,31 +410,9 @@
         /pixs [1]
         /pixx 1
         /pixy 1
-        /opt << /includetext true /alttext (TEST) /textxalign /justify /textdirection /forward >>
-    >> renmatrix true
-} true isEqual
-
-{
-    0 0 moveto
-    <<
-        /ren /renmatrix
-        /pixs [1]
-        /pixx 1
-        /pixy 1
         /opt << /includetext true /alttext (TEST) /textxalign /justify /textdirection /upward >>
     >> renmatrix
 } /bwipp.textxjustify isError
-
-{
-    0 0 moveto
-    <<
-        /ren /renmatrix
-        /pixs [1]
-        /pixx 1
-        /pixy 1
-        /opt << /includetext true /alttext (TEST) /textyalign /justify /textdirection /upward >>
-    >> renmatrix true
-} true isEqual
 
 {
     0 0 moveto
@@ -454,31 +432,9 @@
         /pixs [1]
         /pixx 1
         /pixy 1
-        /opt << /extratext (EXTRA) /extratextxalign /justify /extratextdirection /forward >>
-    >> renmatrix true
-} true isEqual
-
-{
-    0 0 moveto
-    <<
-        /ren /renmatrix
-        /pixs [1]
-        /pixx 1
-        /pixy 1
         /opt << /extratext (EXTRA) /extratextxalign /justify /extratextdirection /upward >>
     >> renmatrix
 } /bwipp.extratextxjustify isError
-
-{
-    0 0 moveto
-    <<
-        /ren /renmatrix
-        /pixs [1]
-        /pixx 1
-        /pixy 1
-        /opt << /extratext (EXTRA) /extratextyalign /justify /extratextdirection /upward >>
-    >> renmatrix true
-} true isEqual
 
 {
     0 0 moveto
@@ -587,10 +543,10 @@
 { 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 3 /pixy 3 /opt <<>> >> renmatrix } /bwipp.renmatrixBadPixelData isError
 
 %
-% rowmult (vertical RLE)
+% rowheights (vertical RLE)
 %
 
-% rowmult: debugpaths on compressed grid — 1x1 bitmap with rowmult=[3] maps to 1x3 visual
+% rowheights: debugpaths on compressed grid — 1x1 bitmap with rowheights=[3] maps to 1x3 visual
 {
     0 0 moveto
     <<
@@ -598,14 +554,14 @@
         /pixs [1]
         /pixx 1
         /pixy 3
-        /rowmult [3]
+        /rowheights [3]
         /opt << /debugpaths true >>
     >> renmatrix
 } [
     8  0 0  1 0  1 1  0 1
 ] debugIsEqual
 
-% rowmult: 2x2 compressed with non-uniform rowmult=[1 2] gives pixy=3
+% rowheights: 2x2 compressed with non-uniform rowheights=[1 2] gives pixy=3
 {
     0 0 moveto
     <<
@@ -613,17 +569,17 @@
         /pixs [1 1 1 1]
         /pixx 2
         /pixy 3
-        /rowmult [1 2]
+        /rowheights [1 2]
         /opt << /debugpaths true >>
     >> renmatrix
 } [
     8  0 0  2 0  2 2  0 2
 ] debugIsEqual
 
-% rowmult: smoke test — renders without error
-{ 0 0 moveto << /ren /renmatrix /pixs [1 1 1 1] /pixx 2 /pixy 3 /height 3 72 div /width 2 72 div /rowmult [1 2] /opt <<>> >> renmatrix true } true isEqual
+% rowheights: smoke test — renders without error
+{ 0 0 moveto << /ren /renmatrix /pixs [1 1 1 1] /pixx 2 /pixy 3 /height 3 72 div /width 2 72 div /rowheights [1 2] /opt <<>> >> renmatrix true } true isEqual
 
-% rowmult: checkerboard compressed with uniform rowmult
+% rowheights: checkerboard compressed with uniform rowheights
 {
     0 0 moveto
     <<
@@ -631,7 +587,7 @@
         /pixs [1 0 0 1]
         /pixx 2
         /pixy 6
-        /rowmult [3 3]
+        /rowheights [3 3]
         /opt << /debugpaths true >>
     >> renmatrix
 } [
@@ -639,10 +595,10 @@
     8  1 1  2 1  2 2  1 2
 ] debugIsEqual
 
-% rowmult: dotty mode renders without error
-{ 0 0 moveto << /ren /renmatrix /pixs [1 0 0 1] /pixx 2 /pixy 4 /height 4 72 div /width 2 72 div /rowmult [1 3] /opt << /dotty true >> >> renmatrix true } true isEqual
+% rowheights: dotty mode renders without error
+{ 0 0 moveto << /ren /renmatrix /pixs [1 0 0 1] /pixx 2 /pixy 4 /height 4 72 div /width 2 72 div /rowheights [1 3] /opt << /dotty true >> >> renmatrix true } true isEqual
 
-% rowmult: identity rowmult [1 1 1] produces same debugpaths as no rowmult
+% rowheights: identity rowheights [1 1 1] produces same debugpaths as no rowheights
 {
     0 0 moveto
     <<
@@ -650,29 +606,33 @@
         /pixs [1 0 1 0 1 0]
         /pixx 2
         /pixy 3
-        /rowmult [1 1 1]
+        /rowheights [1 1 1]
         /opt << /debugpaths true >>
     >> renmatrix
 } [
     8  0 0  1 0  1 3  0 3
 ] debugIsEqual
 
-% rowmult: error — sum does not equal pixy
-{ 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 1 /pixy 2 /rowmult [3] /opt <<>> >> renmatrix } /bwipp.renmatrixRowmultMismatch isError
+% rowheights: error — sum does not equal pixy
+{ 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 1 /pixy 2 /rowheights [3] /opt <<>> >> renmatrix } /bwipp.renmatrixRowheightsMismatch isError
 
-% rowmult: error — pixs too short for compressed dimensions
-{ 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 2 /pixy 3 /rowmult [1 2] /opt <<>> >> renmatrix } /bwipp.renmatrixBadPixelData isError
+% rowheights: error — pixs too short for compressed dimensions
+{ 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 2 /pixy 3 /rowheights [1 2] /opt <<>> >> renmatrix } /bwipp.renmatrixBadPixelData isError
 
 
 %
 % text3-9 options and validation
 %
+% Cases that paint text use a 10x10 grid: a 1x1 symbol is normalised to a
+% large per-module scale, making glyph rasterisation needlessly expensive
+% on some interpreters. Text mechanics are covered by rendertext.ps.test.
+%
 
 % text3 rendering
-{ 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 1 /pixy 1 /opt << /text3 (EXTRA) >> >> renmatrix true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [ 100 { 1 } repeat ] /pixx 10 /pixy 10 /opt << /text3 (EXTRA) >> >> renmatrix true } true isEqual
 
 % text3 with font/alignment options
-{ 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 1 /pixy 1 /opt << /text3 (HELLO) /text3font (Helvetica) /text3xalign /center /text3yalign /below >> >> renmatrix true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [ 100 { 1 } repeat ] /pixx 10 /pixy 10 /opt << /text3 (HELLO) /text3font (Helvetica) /text3xalign /center /text3yalign /below >> >> renmatrix true } true isEqual
 
 % text3 validation errors
 { 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 1 /pixy 1 /opt << /text3xalign /invalid >> >> renmatrix } /bwipp.text3Badxalign isError
@@ -692,32 +652,58 @@
 { 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 1 /pixy 1 /opt << /text3 (TEST) /text3yalign /justify /text3direction /forward >> >> renmatrix } /bwipp.text3yjustify isError
 
 % Alias backward compatibility: alttext => text1
-{ 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 1 /pixy 1 /opt << /includetext true /alttext (TEST) /textxalign /center >> >> renmatrix true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [ 100 { 1 } repeat ] /pixx 10 /pixy 10 /opt << /includetext true /alttext (TEST) /textxalign /center >> >> renmatrix true } true isEqual
 
 % Alias backward compatibility: extratext => text2
-{ 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 1 /pixy 1 /opt << /extratext (EXTRA) >> >> renmatrix true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [ 100 { 1 } repeat ] /pixx 10 /pixy 10 /opt << /extratext (EXTRA) >> >> renmatrix true } true isEqual
 
 % Alias: textsubspace => text1subspace
-{ 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 1 /pixy 1 /opt << /includetext true /alttext (A_B) /textsubspace (_) >> >> renmatrix true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [ 100 { 1 } repeat ] /pixx 10 /pixy 10 /opt << /includetext true /alttext (A_B) /textsubspace (_) >> >> renmatrix true } true isEqual
 
 % Alias: textsplit => text1split
-{ 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 1 /pixy 1 /opt << /includetext true /alttext (A|B) /textsplit (|) >> >> renmatrix true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [ 100 { 1 } repeat ] /pixx 10 /pixy 10 /opt << /includetext true /alttext (A|B) /textsplit (|) >> >> renmatrix true } true isEqual
 
 % Alias: alttextsubspace => text1subspace
-{ 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 1 /pixy 1 /opt << /includetext true /alttext (A_B) /alttextsubspace (_) >> >> renmatrix true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [ 100 { 1 } repeat ] /pixx 10 /pixy 10 /opt << /includetext true /alttext (A_B) /alttextsubspace (_) >> >> renmatrix true } true isEqual
 
 % Alias: alttextsplit => text1split
-{ 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 1 /pixy 1 /opt << /includetext true /alttext (A|B) /alttextsplit (|) >> >> renmatrix true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [ 100 { 1 } repeat ] /pixx 10 /pixy 10 /opt << /includetext true /alttext (A|B) /alttextsplit (|) >> >> renmatrix true } true isEqual
 
 % Primary name: text1subspace
-{ 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 1 /pixy 1 /opt << /includetext true /alttext (A_B) /text1subspace (_) >> >> renmatrix true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [ 100 { 1 } repeat ] /pixx 10 /pixy 10 /opt << /includetext true /alttext (A_B) /text1subspace (_) >> >> renmatrix true } true isEqual
 
 % Primary name: text1split
-{ 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 1 /pixy 1 /opt << /includetext true /alttext (A|B) /text1split (|) >> >> renmatrix true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [ 100 { 1 } repeat ] /pixx 10 /pixy 10 /opt << /includetext true /alttext (A|B) /text1split (|) >> >> renmatrix true } true isEqual
 
 
 % gridfit renders without error
 { 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 1 /pixy 1 /opt << /gridfit true /griddpi 300 >> >> renmatrix true } true isEqual
+
+% dotty gridfit renders without error, as pixel fonts or as paths on the pixel grid
+{ 0 0 moveto << /ren /renmatrix /pixs [1 0 1 0 1 0 1 0 1] /pixx 3 /pixy 3 /opt << /dotty true /gridfit true /griddpi 72 >> >> renmatrix true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [1 0 1 0 1 0 1 0 1] /pixx 3 /pixy 3 /opt << /dotty true /gridfit true /griddpi 300 >> >> renmatrix true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [1 0 1 0 1 0 1 0 1] /pixx 3 /pixy 3 /opt << /dotty true /gridfit true /griddpi 2400 >> >> renmatrix true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [1 0 1 0 1 0 1 0 1] /pixx 3 /pixy 3 /opt << /dotty true /gridfit true /griddpi 9600 >> >> renmatrix true } true isEqual
+
+% dotty gridfit with inkspread across its whole range
+{ 0 0 moveto << /ren /renmatrix /pixs [1 0 1 0 1 0 1 0 1] /pixx 3 /pixy 3 /opt << /dotty true /gridfit true /griddpi 300 /inkspread -1 >> >> renmatrix true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [1 0 1 0 1 0 1 0 1] /pixx 3 /pixy 3 /opt << /dotty true /gridfit true /griddpi 300 /inkspread 1 >> >> renmatrix true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [1 0 1 0 1 0 1 0 1] /pixx 3 /pixy 3 /opt << /dotty true /gridfit true /griddpi 2400 /inkspread -1 >> >> renmatrix true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [1 0 1 0 1 0 1 0 1] /pixx 3 /pixy 3 /opt << /dotty true /gridfit true /griddpi 2400 /inkspread 1 >> >> renmatrix true } true isEqual
+
+% dotty gridfit with inkspread many modules wide, from a small X-dimension, is limited to a module
+{
+    0 0 moveto << /ren /renmatrix /pixs [1 0 1 0 1 0 1 0 1] /pixx 3 /pixy 3
+        /strictspec true /xdim 0.00001 /xmin -1 /xmax -1 /modunit 2
+        /opt << /dotty true /gridfit true /griddpi 9600 /inkspread -1 >>
+    >> renmatrix true
+} true isEqual
+{
+    0 0 moveto << /ren /renmatrix /pixs [1 0 1 0 1 0 1 0 1] /pixx 3 /pixy 3
+        /strictspec true /xdim 0.00001 /xmin -1 /xmax -1 /modunit 2
+        /opt << /dotty true /gridfit true /griddpi 9600 /inkspread 1 >>
+    >> renmatrix true
+} true isEqual
 
 % griddpi validation
 { 0 0 moveto << /ren /renmatrix /pixs [1] /pixx 1 /pixy 1 /opt << /griddpi 10 >> >> renmatrix } /bwipp.renderBadGriddpi isError
@@ -793,3 +779,33 @@
         /opt << /gridfit true >>
     >> renmatrix true
 } true isEqual
+
+% strictspec with width or height in the options: error, or no spec mode under loosespec
+{
+    0 0 moveto << /ren /renmatrix /pixs [1 0 0 1] /pixx 2 /pixy 2
+        /strictspec true /xdim 0.330 /xmin -1 /xmax -1 /modunit 2
+        /opt << /width 2 >>
+    >> renmatrix
+} /bwipp.renderStrictspecDimOverride isError
+{
+    0 0 moveto << /ren /renmatrix /pixs [1 0 0 1] /pixx 2 /pixy 2
+        /strictspec true /xdim 0.330 /xmin -1 /xmax -1 /modunit 2
+        /opt << /height 2 >>
+    >> renmatrix
+} /bwipp.renderStrictspecDimOverride isError
+{
+    0 0 moveto << /ren /renmatrix /pixs [1 0 0 1] /pixx 2 /pixy 2
+        /strictspec true /loosespec true /xdim 0.330 /xmin -1 /xmax -1 /modunit 2
+        /opt << /width 2 >>
+    >> renmatrix true
+} true isEqual
+
+%
+% A colormap that is not a dictionary
+%
+{
+    0 0 moveto << /ren /renmatrix /pixs [1 0 0 1] /pixx 2 /pixy 2
+        /opt << /colormap (foo) >>
+    >> renmatrix
+} /bwipp.renmatrixBadColormap isError
+{ (Hello) (colormap=foo) /qrcode /uk.co.terryburton.bwipp findresource exec } /bwipp.renmatrixBadColormap isError

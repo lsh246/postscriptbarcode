@@ -174,7 +174,7 @@ begin
 
 /codablockf {
 
-    64 dict begin
+    82 dict begin
     {
 
     /dontdraw false def
@@ -184,6 +184,7 @@ begin
     /sepheight 1 def
     /parse false def
     /parsefnc false def
+    /readerinit false def
     /strictspec false def
     /propspec false def
     /loosespec false def
@@ -195,7 +196,8 @@ begin
     /xmax -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -249,6 +251,18 @@ begin
     /msglen msg length def
 
     %
+    % Reader initialisation is FNC3 at the start of the symbol. Readers do not transmit the data,
+    % so FNC1 in first position would declare a format that is never received
+    %
+    readerinit {
+        msglen 0 gt { msg 0 get //codablockf.fn1 eq } { false } ifelse {
+            /bwipp.codablockfReaderinitFNC1 (Reader initialisation is not available with FNC1 in first position) //raiseerror exec
+        } if
+        /msg msglen 1 add array dup 0 //codablockf.fn3 put dup 1 msg putinterval def
+        /msglen msg length def
+    } if
+
+    %
     % FNC4 codeword insertion for extended ASCII
     %
     /kmsg msg def  % Keep for k1/k2 check characters calculation
@@ -259,28 +273,48 @@ begin
     counttomark array astore /msg exch def pop
     /msglen msg length def
 
+    % Absolute capacity is 62 columns x 44 rows numeric.
+    msglen 5452 gt {
+        /bwipp.codablockfinputTooLong (The input data is too long) //raiseerror exec
+    } if
+
     %
-    % Determine digit runlength and characters from given position
+    % Pre-compute setC digit runlength from each position; two parity
+    % arrays because FNC1 only counts when s is even. Position after an
+    % FNC4 is its second byte, so numsscr exits there.
     %
+    /numsAtNEven [ msglen 1 add {0} repeat ] def
+    /numsAtSEven [ msglen 1 add {0} repeat ] def
+    /numsAtNOdd  [ msglen 1 add {0} repeat ] def
+    /numsAtSOdd  [ msglen 1 add {0} repeat ] def
+    msglen 1 sub -1 0 {
+        /i exch def
+        /ch msg i get def
+        i 0 ne { msg i 1 sub get //codablockf.fn4 eq } { false } ifelse {
+            numsAtNEven i 0 put  numsAtSEven i 0 put
+            numsAtNOdd  i 0 put  numsAtSOdd  i 0 put
+        } {
+            setc ch known not {
+                numsAtNEven i 0 put  numsAtSEven i 0 put
+                numsAtNOdd  i 0 put  numsAtSOdd  i 0 put
+            } {
+                ch //codablockf.fn1 eq {
+                    numsAtNEven i 1 numsAtNEven i 1 add get add put
+                    numsAtSEven i 2 numsAtSEven i 1 add get add put
+                    numsAtNOdd  i 0 put
+                    numsAtSOdd  i 0 put
+                } {
+                    numsAtNEven i 1 numsAtNOdd  i 1 add get add put
+                    numsAtSEven i 1 numsAtSOdd  i 1 add get add put
+                    numsAtNOdd  i 1 numsAtNEven i 1 add get add put
+                    numsAtSOdd  i 1 numsAtSEven i 1 add get add put
+                } ifelse
+            } ifelse
+        } ifelse
+    } for
     /numsscr {
-        /n 0 def /s 0 def
-        /p exch def {
-            p msglen ge {exit} if
-            p 0 ne {  % Check not 2nd byte of FNC4
-                msg p 1 sub get //codablockf.fn4 eq {exit} if
-            } if
-            msg p get
-            dup setc exch known not {pop exit} if
-            //codablockf.fn1 eq {
-                % FNC1 in odd position of run like two digits
-                s 2 mod 0 eq {/s s 1 add def} {exit} ifelse
-            } if
-            /n n 1 add def
-            /s s 1 add def
-            /p p 1 add def
-        } loop
-        n s
-    } def
+        dup numsAtNEven exch get exch numsAtSEven exch get
+    } bind def
 
     %
     % Encoding for each alphabet
@@ -650,40 +684,48 @@ begin
         1 1 0 0 0 1 1 1 0 1 0 1 1
     ] def
 
-    /rowmult numcomprows array def
+    /rowheights numcomprows array def
     /pos 0 def  /ri 0 def
 
     % Top separator
     pixs pos allone putinterval
     /pos pos symwid add def
-    rowmult ri sepheight put  /ri ri 1 add def
+    rowheights ri sepheight put  /ri ri 1 add def
 
     % Data rows with separators
     0 1 r 2 sub {
         /i exch def
         pixs pos rowbits i get putinterval
         /pos pos symwid add def
-        rowmult ri rowheight put  /ri ri 1 add def
+        rowheights ri rowheight put  /ri ri 1 add def
         pixs pos seprow putinterval
         /pos pos symwid add def
-        rowmult ri sepheight put  /ri ri 1 add def
+        rowheights ri sepheight put  /ri ri 1 add def
     } for
 
     % Last data row
     pixs pos rowbits r 1 sub get putinterval
     /pos pos symwid add def
-    rowmult ri rowheight put  /ri ri 1 add def
+    rowheights ri rowheight put  /ri ri 1 add def
 
     % Bottom separator
     pixs pos allone putinterval
-    rowmult ri sepheight put
+    rowheights ri sepheight put
+
+    %
+    % Report the choices in the form of the options that select them
+    %
+    /columns c /report //render exec
+    /rows r /report //render exec
 
     <<
     /ren /renmatrix
     /pixs pixs
     /pixx symwid
     /pixy symhgt
-    /rowmult rowmult
+    /borderleft 10.0
+    /borderright 10.0
+    /rowheights rowheights
     /height symhgt 72 div
     /width symwid 72 div
     /strictspec strictspec
@@ -703,7 +745,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/codablockf dup load /uk.co.terryburton.bwipp defineresource pop
+/codablockf dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

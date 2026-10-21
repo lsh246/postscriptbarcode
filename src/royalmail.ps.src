@@ -89,7 +89,7 @@ begin
 
 /royalmail {
 
-    32 dict begin
+    37 dict begin
     {
 
     /dontdraw false def
@@ -113,7 +113,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -161,7 +162,11 @@ begin
     /checksum checksumrow 6 mod 6 mul checksumcol 6 mod add def
     validatecheck {
         barcode barlen get //royalmail.barchars checksum get ne {
-            /bwipp.royalmailBadCheckDigit (Incorrect RM4SCC check digit provided) //raiseerror exec
+            /bwipp.royalmailBadCheckDigit
+            [ (Incorrect RM4SCC check digit provided: expected ) //royalmail.barchars checksum 1 getinterval (, not ) barcode barlen 1 getinterval ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            //raiseerror exec
         } if
         /barcode barcode 0 barlen getinterval def
     } if
@@ -192,7 +197,7 @@ begin
     %
     encstr barlen 4 mul 5 add //royalmail.encs 37 get putinterval
 
-    /height /resolve_height //render exec dup -1 eq { pop 0.175 } if def
+    /resolve_height //render exec dup -1 eq { pop 0.175 } if /height exch def
 
     /bbs encstr length array def
     /bhs encstr length array def
@@ -243,7 +248,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/royalmail dup load /uk.co.terryburton.bwipp defineresource pop
+/royalmail dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

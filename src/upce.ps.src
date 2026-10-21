@@ -65,7 +65,7 @@ begin
 
 /upce {
 
-    32 dict begin
+    56 dict begin
     {
 
     /dontdraw false def
@@ -96,7 +96,8 @@ begin
     /addontextxoffset null def  % sentinel realtype
     /addontextyoffset null def  % sentinel realtype
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -155,7 +156,7 @@ begin
                 upcecode 6 barcode 10 1 getinterval putinterval
                 exit
             } if
-            /bwipp.upcEupcAnotCompressible (UPC-A cannot be converted to a UPC-E) //raiseerror exec
+            /bwipp.upcEupcAnotCompressible (UPC-A cannot be compressed to a UPC-E, which needs a manufacturer code ending 000, 100 or 200 with a product code 00000-00999, ending 00 with 00000-00099, or ending 0 with 00000-00009, or any manufacturer code with a product code 00005-00009. Consider UPC-A) //raiseerror exec
         } repeat
         barcode length 12 eq {
             upcecode 7 barcode 11 1 getinterval putinterval
@@ -238,9 +239,15 @@ begin
     /checksum 10 checksum 10 mod sub 10 mod def
     barcode length 8 eq {
         barcode 7 get checksum 48 add ne {
-            /bwipp.upcEbadCheckDigit (Incorrect UPC check digit provided) //raiseerror exec
+            /bwipp.upcEbadCheckDigit
+            [ (Incorrect UPC check digit provided: expected ) checksum 20 string cvs (, not ) barcode 7 1 getinterval ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            //raiseerror exec
         } if
-    } if
+    } {
+        /checkdigit 1 string dup 0 checksum 48 add put /report //render exec  % Added to a short input
+    } ifelse
     /pad 8 string def
     pad 0 barcode putinterval       % Add barcode to the start of the pad
     pad 7 checksum 48 add put       % Put ascii for checksum at end of pad
@@ -306,7 +313,7 @@ begin
 
     /sbs [sbs {48 sub} forall] def
 
-    /height /resolve_height //render exec dup -1 eq { pop 1.0 } if def
+    /resolve_height //render exec dup -1 eq { pop 1.0 } if /height exch def
 
     includetext {
         /guardheight height descent add def
@@ -334,6 +341,7 @@ begin
         >> def
 
         /uk.co.terryburton.bwipp._dontdraw true def
+        /uk.co.terryburton.bwipp._nested true def
         addon length 2 eq {addon addopts //ean2 exec} if
         addon length 5 eq {addon addopts //ean5 exec} if
         /addcode exch def
@@ -373,7 +381,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/upce dup load /uk.co.terryburton.bwipp defineresource pop
+/upce dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

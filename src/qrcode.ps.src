@@ -80,6 +80,7 @@ begin
 /qrcode.encfuncs [ /encN /encA /encB /encK /encE ] readonly def
 
 /qrcode.fn1 -1 def
+/qrcode.fna -2 def  % FNC1 in second position, after an AIM application indicator
 
 %
 % Characters exclusive to each encoding mode
@@ -303,6 +304,39 @@ begin
     [ (rmqr)   (R17x99)   //qrcode.vR17x99   17  99  24 50   1283  [  99   60   99  104 ]  [ -1 -1  2  1 -1 -1  4  0 ] ]
     [ (rmqr)   (R17x139)  //qrcode.vR17x139  17 139  28 56   1860  [  99   80   99  156 ]  [ -1 -1  4  0 -1 -1  2  4 ] ]
 ] readonly def
+
+%
+% rMQR symbols in the order tried when no width is given: by area, then by width (key area*256+width, as widths are
+% less than 256)
+%
+/qrcode.rmqrbyarea
+    [ //qrcode.metrics { dup 0 get (rmqr) ne { pop } if } forall ]
+    dup length array exch                                           % res src
+    dup {                                                           % res src m
+        dup dup 3 get exch 4 get dup 3 1 roll mul 256 mul add       % res src m key
+        0 3 index {                                                 % res src m key rank m'
+            dup 3 get exch 4 get dup 3 1 roll mul 256 mul add       % res src m key rank key'
+            2 index lt { 1 add } if
+        } forall                                                    % res src m key rank
+        exch pop exch                                               % res src rank m
+        3 index 3 1 roll put                                        % res src
+    } forall
+    pop readonly
+def
+
+%
+% Height of rMQR symbols for each version that gives only the height, e.g. R7
+%
+/qrcode.rmqrheights
+    8 dict
+    //qrcode.metrics {
+        dup 0 get (rmqr) eq {
+            dup 1 get (x) search pop exch pop exch pop              % dict m (R7)
+            exch 3 get 2 index 3 1 roll put
+        } { pop } ifelse
+    } forall
+    readonly
+def
 
 %
 % Finder patterns
@@ -562,9 +596,11 @@ begin
     /charvals charvals readonly def
 
     %
-    % Calculate the Reed-Solomon log and anti-log tables
+    % Calculate the Reed-Solomon log and anti-log tables, the latter
+    % spanning two periods so that log-sums resolve without a modulo
+    % reduction
     %
-    /rsalog [ 1 255 { dup 2 mul dup 256 ge {285 xor} if } repeat ] readonly def
+    /rsalog [ 1 510 { dup 2 mul dup 256 ge {285 xor} if } repeat ] readonly def
     /rslog 256 array def
     1 1 255 {dup rsalog exch get exch rslog 3 1 roll put} for
     /rslog rslog readonly def
@@ -637,36 +673,32 @@ begin
 } {pop} ifelse
 
 %
-% Function to calculate the product in the field
-%
-/qrcode.rsprod {
-    dup 0 ne { 1 index 0 ne {
-        rslog exch get exch rslog exch get add 255 mod rsalog exch get
-    } { pop pop 0 } ifelse } { pop pop 0 } ifelse
-} bind def
-
-%
 % Generate Reed-Solomon coefficients for a given ecpb
 %
 /qrcode.gencoeffs {
     /coeffs [ 1 ecpb {0} repeat ] def
     0 1 ecpb 1 sub {  % i
-        rsalog 1 index get                        % ai = rsalog[i]
-        exch dup 1 add                            % ai i i+1
-        coeffs exch 2 copy 1 sub get put          % ai i ; coeffs[i+1] = coeffs[i]
+        dup dup 1 add                             % i i i+1
+        coeffs exch 2 copy 1 sub get put          % i i ; coeffs[i+1] = coeffs[i]
         -1 1 {  % j
             coeffs exch 2 copy get                % ... coeffs j coeffs[j]
-            3 index                               % ... ai
-            //qrcode.rsprod exec                  % p = coeffs[j] * ai
+            rslog exch get 3 index add            % ... log(coeffs[j]) + i
+            rsalog exch get                       % p = coeffs[j] * ai
             coeffs 2 index 1 sub get              % ... coeffs[j-1]
             xor put                               % coeffs[j] = p ^ coeffs[j-1]
         } for
         coeffs 0 2 copy get                       % ... coeffs 0 coeffs[0]
-        3 index                                   % ... ai
-        //qrcode.rsprod exec put                  % coeffs[0] = coeffs[0] * ai
-        pop  % ai
+        rslog exch get 3 index add                % ... log(coeffs[0]) + i
+        rsalog exch get put                       % coeffs[0] = coeffs[0] * ai
+        pop  % i
     } for
-    coeffs 0 coeffs length 1 sub getinterval
+    %
+    % Deliver the coefficients reversed and in the log domain, with -1
+    % denoting a zero coefficient, as rsecbinary requires
+    %
+    [ ecpb 1 sub -1 0 {
+        coeffs exch get dup 0 ne { rslog exch get } { pop -1 } ifelse
+    } for ] readonly
 } bind def
 
 %
@@ -717,8 +749,12 @@ begin
     /parsefnc false def
     /mask -1 def
     /suppresskanjimode false def
+    /sampos -1 def
+    /samtotal -1 def
+    /samparity -1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -753,7 +789,7 @@ begin
     } if
 
     barcode length 30000 gt {
-        /bwipp.qrcodeinputTooLong (The input data is too long) //raiseerror exec
+        /bwipp.qrcodeInputTooLong (The input data is too long) //raiseerror exec
     } if
 
     %
@@ -776,10 +812,6 @@ begin
         /bwipp.qrcodeInvalidFormat (The format must be either full, micro or rmqr) //raiseerror exec
     } if
 
-    format (rmqr) eq version (unset) eq and {
-        /bwipp.qrcodeRMQRwithoutVersion (A version must be provided for RMQR) //raiseerror exec
-    } if
-
     %
     % Default error correction level
     %
@@ -799,6 +831,25 @@ begin
         } if
     } if
 
+    /structapp sampos -1 ne samtotal -1 ne or samparity -1 ne or def
+    structapp {
+        format (full) ne {
+            /bwipp.qrcodeSAMnotFull (Structured Append is only available for full format QR Code) //raiseerror exec
+        } if
+        sampos -1 eq samtotal -1 eq or samparity -1 eq or {
+            /bwipp.qrcodeSAMincomplete (Structured Append requires sampos, samtotal and samparity) //raiseerror exec
+        } if
+        samtotal 2 lt samtotal 16 gt or {
+            /bwipp.qrcodeBadSAMtotal (The samtotal must be from 2 to 16) //raiseerror exec
+        } if
+        sampos 1 lt sampos samtotal gt or {
+            /bwipp.qrcodeBadSAMpos (The sampos must be from 1 to samtotal) //raiseerror exec
+        } if
+        samparity 0 lt samparity 255 gt or {
+            /bwipp.qrcodeBadSAMparity (The samparity must be from 0 to 255) //raiseerror exec
+        } if
+    } if
+
     (input.validate) //qrcode.after exec
 
 
@@ -812,20 +863,96 @@ begin
         /parsefnc parsefnc
         /eci true
         (FNC1) //qrcode.fn1
+        (FNC@) //qrcode.fna
     >> def
     barcode fncvals //parseinput exec /msg exch def
     /msglen msg length def
 
     %
-    % If FNC1 in first position then escape % as %%
+    % FNC1 in first position precedes the data. FNC1 in second position is declared at the
+    % start of the data, and its AIM application indicator is coded in the FNC1 mode header and
+    % transmitted as data.
     %
-    /fnc1first false def
-    msglen 0 gt {
-        msg 0 get //qrcode.fn1 eq {
-            /fnc1first true def
-            /msg [ msg 1 msglen 1 sub getinterval { dup 37 eq {dup} if } forall ] def
-            /msglen msg length def
+    /fnc1first msglen 0 gt { msg 0 get //qrcode.fn1 eq } { false } ifelse def
+    /fnc1second msglen 0 gt { msg 0 get //qrcode.fna eq } { false } ifelse def
+    fnc1second {
+        /appindlen msg 1 get dup 48 ge exch 57 le and { 2 } { 1 } ifelse def
+        /appindval appindlen 1 eq { msg 1 get 100 add } { msg 1 get 48 sub 10 mul msg 2 get 48 sub add } ifelse def
+        /msg msg 1 msglen 1 sub getinterval def
+        /msglen msg length def
+    } if
+    parsefnc {  % Function characters only come from parsefnc
+        msg {
+            //qrcode.fna eq {
+                /bwipp.qrcodeFNC1secondNotFirst (FNC1 in second position must be declared at the start of the data) //raiseerror exec
+            } if
+        } forall
+    } if
+
+    %
+    % ECIs are not available with FNC1 in second position, or in first position including after leading ECIs
+    %
+    fnc1second
+    msg {  % Skip leading ECIs
+        dup -1000000 gt {
+            //qrcode.fn1 eq or
+            exit
         } if
+        pop
+    } forall
+    {
+        msg {
+            -1000000 le {
+                /bwipp.qrcodeECIwithFNC1 (ECIs are not available with FNC1 in first or second position) //raiseerror exec
+            } if
+        } forall
+    } if
+    /fnc1mode fnc1first fnc1second or def
+
+    %
+    % Report the Structured Append parity of the message: its bytes as
+    % transmitted, including any AIM application indicator, with FNC1 as GS,
+    % excluding ECIs and FNC1 in first position
+    %
+    /uk.co.terryburton.bwipp.report where {
+        pop
+        0 msg {
+            dup 0 ge { xor } { -1000000 gt { 29 xor } if } ifelse
+        } forall
+        fnc1first { 29 xor } if
+        /samparity exch /report //render exec
+    } if
+
+    %
+    % In FNC1 mode remove FNC1 in first position or the AIM application indicator,
+    % otherwise an FNC1 has no encodation. An FNC1 followed by % or FNC1 is GS, as
+    % in Byte mode, since in Alphanumeric mode it would read as part of a %%.
+    %
+    fnc1mode {
+        /msg [
+            fnc1first {1} {appindlen} ifelse 1 msglen 1 sub {
+                msg exch get
+            } for
+        ] def
+        /msglen msg length def
+        0 1 msglen 2 sub {
+            dup msg exch get //qrcode.fn1 eq {
+                msg 1 index 1 add get dup 37 eq exch //qrcode.fn1 eq or {
+                    msg exch 29 put
+                } { pop } ifelse
+            } { pop } ifelse
+        } for
+    } {
+        msg {
+            //qrcode.fn1 eq {
+                /bwipp.qrcodeFNC1NotFirstPosition (QR Code requires that FNC1 appears only before the data) //raiseerror exec
+            } if
+        } forall
+    } ifelse
+
+    % Absolute capacity is V40-L numeric.
+    msglen 7089 gt {
+        /bwipp.qrcodeInputTooLong (The input data is too long) //raiseerror exec
     } if
 
     (input.preprocess) //qrcode.after exec
@@ -845,9 +972,6 @@ begin
 
     /encA {
         /in exch def
-        fnc1first {  % FNC1 as %
-            /in [ in { dup //qrcode.fn1 eq {pop 37} if } forall ] def
-        } if
         in length 11 mul 2 idiv 1 add
         { string } stopped {
             pop /bwipp.qrcodeInputTooLarge (The input data exceeds the implementation limits) //raiseerror exec
@@ -895,7 +1019,7 @@ begin
 
     /encB {
         /in exch def
-        fnc1first {  % FNC1 as GS
+        fnc1mode {  % FNC1 as GS
             /in [ in { dup //qrcode.fn1 eq {pop 29} if } forall ] def
         } if
         in length 8 mul
@@ -1035,25 +1159,52 @@ begin
     % content we encode the message according to each available vergrp, based
     % on the format of symbol.
     %
-    version (unset) ne {
-        % A specific version of symbol is given so encode in just the corresponding vergrp
-        //qrcode.versetmap format get version 2 copy known not {
-            pop pop
-            format (full) eq {
-                /bwipp.qrcodeInvalidFullVersion (Valid versions for QR Code symbols are 1 to 40) //raiseerror exec
-            } {
-            format (micro) eq {
-                /bwipp.qrcodeInvalidMicroVersion (Valid versions for Micro QR Code symbols are M1 to M4) //raiseerror exec
-            } {  % rmqr
-                /bwipp.qrcodeInvalidRMQRversion (Invalid version for an RMQR symbol) //raiseerror exec
-            } ifelse } ifelse
-        } if
-        get [ exch ] /verset exch def
+    /eclval (LMQH) eclevel search pop length exch pop exch pop def
+
+    %
+    % An rMQR symbol without a version, or with only a height, is the smallest that fits. Each size has its own
+    % vergrp, so the candidates are encoded in order of area until one fits.
+    %
+    /rmqrcands null def
+    format (rmqr) eq {
+        version (unset) eq {
+            /rmqrcands //qrcode.rmqrbyarea def
+        } {
+            //qrcode.rmqrheights version known {
+                /rmqrcands [
+                    //qrcode.rmqrbyarea { dup 3 get //qrcode.rmqrheights version get ne { pop } if } forall
+                ] def
+            } if
+        } ifelse
+    } if
+
+    rmqrcands null ne {
+        /verset [ rmqrcands { 2 get } forall ] def
+        /rmqrdmods //qrcode.cclens length array def  % Data modules of each candidate at the error correction level
+        rmqrcands {
+            dup 2 get exch dup 7 get 8 idiv exch 8 get eclval get sub 8 mul
+            rmqrdmods 3 1 roll put
+        } forall
     } {
-        % Just the format is specified so encode in each vergrp for the type of symbol
-        format (full)  eq { /verset //qrcode.versetfull  def } if
-        format (micro) eq { /verset //qrcode.versetmicro def } if
-        % rMQR symbols are accessed with an explicit version
+        version (unset) ne {
+            % A specific version of symbol is given so encode in just the corresponding vergrp
+            //qrcode.versetmap format get version 2 copy known not {
+                pop pop
+                format (full) eq {
+                    /bwipp.qrcodeInvalidFullVersion (Valid versions for QR Code symbols are 1 to 40) //raiseerror exec
+                } {
+                format (micro) eq {
+                    /bwipp.qrcodeInvalidMicroVersion (Valid versions for Micro QR Code symbols are M1 to M4) //raiseerror exec
+                } {  % rmqr
+                    /bwipp.qrcodeInvalidRMQRversion (Invalid version for an RMQR symbol) //raiseerror exec
+                } ifelse } ifelse
+            } if
+            get [ exch ] /verset exch def
+        } {
+            % Just the format is specified so encode in each vergrp for the type of symbol
+            format (full)  eq { /verset //qrcode.versetfull  def } if
+            format (micro) eq { /verset //qrcode.versetmicro def } if
+        } ifelse
     } ifelse
 
     %
@@ -1067,7 +1218,7 @@ begin
         %
         % Derive optimal sequence using stack-based accumulation
         %
-        /mode -1 def /seqok true def mark /i 0 def {
+        /mode -1 def /seqok true def /i 0 def /segstart -1 def mark {
             i msglen ge {exit} if
             /numK numKs i get def
             /numB numBs i get def
@@ -1146,24 +1297,26 @@ begin
                     //qrcode.B exit
                 } if
             } loop
-            dup //qrcode.K eq fnc1first and {pop //qrcode.B} if  % No kanji with fnc1first
-            dup mode eq {  % Same mode encode directly - extend data on stack
+            dup //qrcode.K eq fnc1mode and {pop //qrcode.B} if  % No kanji in FNC1 mode
+            dup mode eq {  % Same mode - grow the pending segment, deferring extraction
                 pop
-                /dat msg i mode //qrcode.K eq {2} {1} ifelse getinterval def
-                [ exch aload pop dat aload pop ]  % Extend top data array with dat
-            } {  % Change mode - push mode and data to stack
-                /mode exch def
-                mode //qrcode.K eq {//qrcode.K msg i numK 2 mul getinterval} if
-                mode //qrcode.B eq {//qrcode.B msg i numB getinterval} if
-                mode //qrcode.A eq {//qrcode.A msg i numA getinterval} if
-                mode //qrcode.N eq {//qrcode.N msg i numN getinterval} if
-                mode //qrcode.E eq {//qrcode.E msg i 1 getinterval  /mode -1 def} if
-                /dat 1 index def  % Copy data to dat variable (sw and data stay on stack)
+                /i i mode //qrcode.K eq {2} {1} ifelse add def
+            } {  % Change mode - materialise the pending segment beneath the new mode, then start a new one
+                segstart 0 ge {msg segstart i segstart sub getinterval exch} if
+                dup /mode exch def
+                /segstart i def
+                mode //qrcode.K eq {/i i numK 2 mul add def} if
+                mode //qrcode.B eq {/i i numB add def} if
+                mode //qrcode.A eq {/i i numA add def} if
+                mode //qrcode.N eq {/i i numN add def} if
+                mode //qrcode.E eq {/i i 1 add def  /mode -1 def} if
             } ifelse
-            /i i dat length add def
         } loop
-        % Build seq from stack (or set to -1 if invalid)
-        seqok {counttomark array astore exch pop} {cleartomark -1} ifelse /seq exch def
+        % Build seq from stack, materialising the final pending segment (or set to -1 if invalid)
+        seqok {
+            segstart 0 ge {msg segstart i segstart sub getinterval} if
+            counttomark array astore exch pop
+        } {cleartomark -1} ifelse /seq exch def
 
         %
         % Encode the sequence
@@ -1172,8 +1325,18 @@ begin
             seq -1 eq {exit} if  % Sequence not available
             /bits 23648 string def
             /j 0 def
+            structapp {  % Header precedes any FNC1 mode and ECI mode indicators
+                (0011) addtobits
+                sampos 1 sub 4 tobin addtobits
+                samtotal 1 sub 4 tobin addtobits
+                samparity 8 tobin addtobits
+            } if
             fnc1first {
                 ver //qrcode.vR7x43 lt { (0101) } { (101) } ifelse addtobits
+            } if
+            fnc1second {
+                ver //qrcode.vR7x43 lt { (1001) } { (110) } ifelse addtobits
+                appindval 8 tobin addtobits
             } if
             /abort false def
             0 2 seq length 1 sub {
@@ -1181,6 +1344,9 @@ begin
                 /mode seq i get def
                 //qrcode.mids ver get mode get addtobits
                 /chars seq i 1 add get def
+                fnc1mode mode //qrcode.A eq and {  % In FNC1 mode % is %% and FNC1 is %
+                    /chars [ chars { dup 37 eq { dup } { dup //qrcode.fn1 eq { pop 37 } if } ifelse } forall ] def
+                } if
                 /charslen chars length mode //qrcode.K eq {2 idiv} if def
                 mode //qrcode.E ne {
                     /cclen //qrcode.cclens ver get mode get def
@@ -1196,6 +1362,11 @@ begin
             msgbits ver bits put
             exit
         } loop
+        rmqrcands null ne {  % Stop at the first rMQR candidate that fits
+            msgbits ver get dup -1 ne {
+                length rmqrdmods ver get le {exit} if
+            } { pop } ifelse
+        } if
     } forall
 
     options /debugbitseqs known
@@ -1205,7 +1376,6 @@ begin
     %
     % Lookup the most appropriate symbol specification
     %
-    /eclval (LMQH) eclevel search pop length exch pop exch pop def
     0 1 //qrcode.metrics length 1 sub {
         /i exch def
         /m //qrcode.metrics i get def
@@ -1233,8 +1403,8 @@ begin
         /ecb2 m 9 get eclval 2 mul 1 add get def      % Second error correction blocks
         /okay true def
         format frmt ne {/okay false def} if           % The format must match that supplied
-        frmt (micro) eq fnc1first and {/okay false def} if  % FNC1 mode is only available in full and rmqr
-        version (unset) ne version vers ne and {/okay false def} if  % The version must match that supplied
+        frmt (micro) eq fnc1mode and {/okay false def} if  % FNC1 mode is only available in full and rmqr
+        rmqrcands null eq version (unset) ne and version vers ne and {/okay false def} if  % The version must match that supplied
         ecb1 -1 eq ecb2 -1 eq or {/okay false def} if % Error correction level must be valid
         /verbits msgbits vergrp get def
         verbits -1 eq {                               % Bitstream must be available
@@ -1347,7 +1517,7 @@ begin
     /rscodes {
         /rscws exch def
         /lfsr ecpb array def
-        {rscws exch get} rscws length coeffs ecpb lfsr //qrcode.rsprod //rsecbinary exec
+        {rscws exch get} rscws length coeffs lfsr rslog rsalog //rsecbinary exec
         lfsr
     } def
 
@@ -1427,6 +1597,8 @@ begin
 
     /pixs [ rows cols mul {-1} repeat ] def
     /qmv {cols mul add} def
+
+    (matrix.layout.fixtures) //qrcode.before exec
 
     %
     % Timing patterns
@@ -1526,6 +1698,10 @@ begin
         } for
     } if
 
+    (matrix.layout.fixtures) //qrcode.after exec
+
+    (matrix.layout.reserve) //qrcode.before exec
+
     %
     % Derive the format information module map
     %
@@ -1556,18 +1732,28 @@ begin
     } ifelse
 
     %
-    % Reserve the version information modules
+    % Add the version information, which mask evaluation must see
     %
-    versionmap {
-        { aload pop qmv pixs exch 0 put } forall
-    } forall
+    format (full) eq cols 45 ge and {
+        /verval vervals cols 17 sub 4 idiv 7 sub get def
+        0 1 versionmap length 1 sub {
+            /i exch def
+            versionmap i get {
+                pixs exch aload pop qmv verval 17 i sub neg bitshift 1 and put
+            } forall
+        } for
+    } if
 
     %
-    % Reserve the solitary dark module in full symbols
+    % Set the solitary dark module in full symbols
     %
     format (full) eq {
-        pixs 8 rows 8 sub qmv 0 put
+        pixs 8 rows 8 sub qmv 1 put
     } if
+
+    (matrix.layout.reserve) //qrcode.after exec
+
+    (matrix.layout.data) //qrcode.before exec
 
     %
     % Lookup the mask bits corresponding to the mask functions applicable to
@@ -1583,19 +1769,24 @@ begin
 
     %
     % Build masklayers from the extruded funcpatlayers, with function cell
-    % values included (as 0 or 255)
+    % values included (as 0 or 255), walking positions sequentially with
+    % the column kept on the stack
     %
     /masklayers rows cols mul array def
     0 1 rows 1 sub {
         /j exch def
-        0 1 cols 1 sub {
-            /i exch def
-            /pos i j qmv def
-            masklayers pos pixs pos get dup -1 eq {
-                pop funcpatlayers j 6 mul 72 mod i 6 mod add get
+        /jc j cols mul def
+        /fprow funcpatlayers j 6 mul 72 mod 6 getinterval def
+        0 1 cols 1 sub {         % i
+            jc 1 index add       % i pos
+            pixs 1 index get     % i pos v
+            dup -1 eq {
+                pop fprow 2 index 6 mod get
             } {
                 255 mul
-            } ifelse put
+            } ifelse             % i pos val
+            masklayers 3 1 roll put
+            pop
         } for
     } for
 
@@ -1611,8 +1802,9 @@ begin
         posx 0 lt {exit} if
         /pos posx posy qmv def
         pixs pos get -1 eq {
-            /bit cws num 8 idiv get 7 num 8 mod sub neg bitshift 1 and def
-            masklayers pos masklayers pos get bit 255 mul xor put
+            masklayers pos 2 copy get
+            cws num 8 idiv get 7 num 8 mod sub neg bitshift 1 and 255 mul
+            xor put
             /num num 1 add def
         } if
         col 1 eq {
@@ -1631,6 +1823,8 @@ begin
             } if
         } ifelse
     } loop
+
+    (matrix.layout.data) //qrcode.after exec
 
     (matrix.layout) //qrcode.after exec
 
@@ -1752,20 +1946,42 @@ begin
     } def
 
     %
+    % Add the format information of a full symbol for the given mask
+    %
+    format (full) eq {
+        /ecid //qrcode.ecidfull eclval get def
+    } if
+    /addfmtfull {  % sym maskval ->
+        ecid 3 bitshift add fmtvalsfull exch get /fmtval exch def
+        /fsym exch def
+        0 1 formatmap length 1 sub {
+            /i exch def
+            formatmap i get {
+                fsym exch aload pop qmv fmtval 14 i sub neg bitshift 1 and put
+            } forall
+        } for
+    } def
+
+    %
     % Extract each masked symbol from the required set and evaluate them to
-    % find the most suitable
+    % find the most suitable, with the format information in place since
+    % the evaluation is of the complete symbol
     %
     /bestscore 999999999 def
     0 1 nmasks 1 sub {
         /m exch def
-        /maskbit maskbits m get def
+        (matrix.masking.apply) //qrcode.before exec
+        /mbneg maskbits m get neg def
         /masksym rows cols mul array def
         0 1 rows cols mul 1 sub {
-            /i exch def
-            masksym i masklayers i get maskbit neg bitshift 1 and put
+            masksym exch dup masklayers exch get mbneg bitshift 1 and put
         } for
+        (matrix.masking.apply) //qrcode.after exec
         nmasks 1 ne {  % Not rMQR nor user-specified mask
+            (matrix.masking.eval) //qrcode.before exec
+            format (full) eq {masksym m addfmtfull} if
             /score masksym format (full) eq {evalfull} {evalmicro} ifelse def
+            (matrix.masking.eval) //qrcode.after exec
             score bestscore lt {
                 /bestsym masksym def
                 /bestmaskval m def
@@ -1786,24 +2002,10 @@ begin
     (matrix.finalise) //qrcode.before exec
 
     %
-    % Set the solitary dark module in full symbols
-    %
-    format (full) eq {
-        pixs 8 cols 8 sub qmv 1 put
-    } if
-
-    %
     % Add the format information
     %
     format (full) eq {
-        /ecid //qrcode.ecidfull eclval get def
-        /fmtval fmtvalsfull ecid 3 bitshift bestmaskval add get def
-        0 1 formatmap length 1 sub {
-            /i exch def
-            formatmap i get {
-                pixs exch aload pop qmv fmtval 14 i sub neg bitshift 1 and put
-            } forall
-        } for
+        pixs bestmaskval addfmtfull
     } if
     format (micro) eq {
         /symid //qrcode.ecidmicrosym cols 11 sub 2 idiv get eclval get def
@@ -1824,20 +2026,14 @@ begin
         } for
     } if
 
-    %
-    % Add the version information
-    %
-    format (full) eq cols 45 ge and {
-        /verval vervals cols 17 sub 4 idiv 7 sub get def
-        0 1 versionmap length 1 sub {
-            /i exch def
-            versionmap i get {
-                pixs exch aload pop qmv verval 17 i sub neg bitshift 1 and put
-            } forall
-        } for
-    } if
-
     (matrix.finalise) //qrcode.after exec
+
+    %
+    % Report the choices in the form of the options that select them
+    %
+    /version version dup length string copy /report //render exec
+    /eclevel 1 string dup 0 (LMQH) eclval get put /report //render exec
+    format (rmqr) ne { /mask bestmaskval 1 add /report //render exec } if
 
     %
     % Return the arguments
@@ -1870,7 +2066,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/qrcode dup load /uk.co.terryburton.bwipp defineresource pop
+/qrcode dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 (setup.define) //qrcode.after exec
 end
 /setpacking where {pop setpacking} if

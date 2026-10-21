@@ -38,6 +38,11 @@
 % --EXOP: category=2842 hostratio=2
 % --RNDR: renmatrix
 % --FMLY: Two-dimensional symbols
+% --AST 15: D3 AQR symbol type 15
+% --AST 25: D3 AQR symbol type 25
+% --AST 40: D3 AQR symbol type 40
+% --AST 75: D3 AQR symbol type 75
+% --AST 150: D3 AQR symbol type 150
 currentglobal
 true setglobal
 /setpacking where {pop currentpacking true setpacking} if
@@ -65,7 +70,7 @@ begin
 
 /d3aqr {
 
-    32 dict begin
+    37 dict begin
     {
 
     /dontdraw false def
@@ -81,7 +86,8 @@ begin
     /xmin -1.0 def
     /xmax -1.0 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -124,6 +130,7 @@ begin
     % pixel-locked.
     %
     /uk.co.terryburton.bwipp._dontdraw true def
+    /uk.co.terryburton.bwipp._nested true def
     << options {} forall >>  % Deep copy of options
     dup (modunit) 2 put
     dup (category) undef
@@ -157,7 +164,9 @@ begin
     % 0-filled matrix. Each cell is half a D3-X; each host module
     % occupies hostmod x hostmod cells.
     %
-    /pixs size size mul array def
+    size size mul { array } stopped {
+        pop /bwipp.d3aqrSymbolTooLarge (The resulting symbol exceeds the implementation maximum array size) //raiseerror exec
+    } if /pixs exch def
     0 1 size size mul 1 sub { pixs exch 0 put } for
 
     %
@@ -264,7 +273,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/d3aqr dup load /uk.co.terryburton.bwipp defineresource pop
+/d3aqr dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

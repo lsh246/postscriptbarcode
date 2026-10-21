@@ -67,7 +67,7 @@ begin
 
 /ismn {
 
-    32 dict begin
+    42 dict begin
     {
 
     /dontdraw false def
@@ -94,7 +94,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    //ismn.aliases /apply //processoptions exec /options exch def
+    {//ismn.aliases /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -238,9 +239,14 @@ begin
     %
     % Validate the checksum
     %
-    barcode length 13 eq barcode length 17 eq or {
+    /short barcode length 13 ne barcode length 17 ne and def  % No check digit given
+    short not {
         barcode dup length 1 sub get checksum ne {
-            /bwipp.ismnBadCheckDigit (Incorrect ISMN check digit provided) //raiseerror exec
+            /bwipp.ismnBadCheckDigit
+            [ (Incorrect ISMN check digit provided: expected ) 1 string dup 0 checksum put (, not ) barcode dup length 1 sub 1 getinterval ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            //raiseerror exec
         } if
     } if
 
@@ -294,7 +300,7 @@ begin
     options (xnom) xnom put
     options (xmin) xmin put
     options (xmax) xmax put
-    options (hnom) hnom put
+    options (hnom) hnom dup -1 ne { mag mul } if put  % Magnified, since mag is not passed on
     options (modunit) modunit put
     includetext {
         options (text2) text2 (unset) eq { ismntxt } { text2 } ifelse put
@@ -310,7 +316,9 @@ begin
     } if
 
     /uk.co.terryburton.bwipp._dontdraw true def
+    /uk.co.terryburton.bwipp._nested true def
     barcode options //ean13 exec /args exch def
+    /checkdigit short { 1 string dup 0 checksum put } { null } ifelse /report //render exec  % In place of the EAN-13 digit
 
     args (opt) options put
     args
@@ -323,7 +331,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/ismn dup load /uk.co.terryburton.bwipp defineresource pop
+/ismn dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

@@ -51,12 +51,12 @@ dup /gs1process dup /uk.co.terryburton.bwipp findresource put
 dup /renmatrix dup /uk.co.terryburton.bwipp findresource put
 begin
 
-/databarlimitedcomposite.sepleft  [ 0 0 0 ] readonly def
+/databarlimitedcomposite.sepleft  [ 0 0 0 0 ] readonly def
 /databarlimitedcomposite.sepright [ 0 0 0 0 0 0 0 0 0 ] readonly def
 
 /databarlimitedcomposite {
 
-    16 dict begin
+    45 dict begin
     {
 
     /dontdraw false def
@@ -76,7 +76,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -111,7 +112,7 @@ begin
     options (xnom) xnom put
     options (xmin) xmin put
     options (xmax) xmax put
-    options (hnom) hnom put
+    options (hnom) hnom dup -1 ne { mag mul } if put  % Magnified, since mag is not passed on
     options (modunit) modunit put
 
     options (lintype) (databarlimited) put
@@ -131,6 +132,7 @@ begin
     % Generate metrics for the linear part
     %
     /uk.co.terryburton.bwipp._dontdraw true def
+    /uk.co.terryburton.bwipp._nested true def
     linear options //databarlimited exec
     dup (sbs) get /linsbs exch def
     dup (bhs) get 0 get 72 mul /linheight exch def
@@ -157,11 +159,11 @@ begin
     options (propspec) undef
     comp options //gs1-cc exec /compsym exch def
     /ccpixs compsym /pixs get def
-    /ccrowmult compsym /rowmult get def
+    /ccrowheights compsym /rowheights get def
     /ccpixx compsym /pixx get def
 
-    /linheight linheight cvi def
-    /ccrows ccrowmult length def
+    /linheight linheight 1000 mul round 1000 div ceiling cvi def  % At least the height of the linear component
+    /ccrows ccrowheights length def
     % ccpixx is 72 for CC-A and 82 for CC-B; linpixs length is 79
     ccpixx 72 eq {  % 3-col CC-A
         /pixs [
@@ -182,7 +184,7 @@ begin
         ] def
         /pixx ccpixx 6 add def  % 88
     } ifelse
-    /rowmult [ ccrowmult aload pop 1 linheight ] def
+    /rowheights [ ccrowheights aload pop 1 linheight ] def
 
     /txt [
         linsym /txt 2 copy known { get {
@@ -192,11 +194,11 @@ begin
     /text1xalign linsym /text1xalign 2 copy known { get } { pop pop (unset) } ifelse def
     /text1yalign linsym /text1yalign 2 copy known { get } { pop pop (unset) } ifelse def
 
-    /pixy 0 rowmult {add} forall def
+    /pixy 0 rowheights {add} forall def
 
     /borderleft
         linsym /borderleft 2 copy known { get } { pop pop 10 } ifelse pixx linpixs length sub 1 add sub
-        1 pixx ccpixx sub 1 sub sub  % CC QZ; left inset pixx-ccpixx-1
+        1 ccpixx 72 eq {1} {0} ifelse sub  % CC QZ; left inset 1 for CC-A, 0 for CC-B
         2 copy lt { exch } if pop dup 0 lt { pop 0 } if
     def
     /borderright
@@ -210,12 +212,25 @@ begin
     % Height is already applied to the linear bars via bhs; don't let renmatrix rescale
     options /height undef
 
+
+    %
+    % Centre the text of the linear component, since the renderer centres aligned text across
+    % the whole symbol
+    %
+    options (textxoffset) known {
+        options (text1xoffset) known not { options (text1xoffset) options (textxoffset) get put } if
+        options (textxoffset) undef
+    } if
+    options (text1xoffset) 2 copy known { get } { pop pop 0.0 } ifelse
+    dup type /stringtype eq { dup {cvr} stopped { pop false } { exch pop true } ifelse } { true } ifelse
+    { pixx linpixs length sub 2 div add options (text1xoffset) 3 -1 roll put } { pop } ifelse
+
     <<
     /ren /renmatrix
     /pixs pixs
     /pixx pixx
     /pixy pixy
-    /rowmult rowmult
+    /rowheights rowheights
     /height pixy 72 div
     /width pixx 72 div
     /borderleft borderleft
@@ -242,7 +257,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/databarlimitedcomposite dup load /uk.co.terryburton.bwipp defineresource pop
+/databarlimitedcomposite dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

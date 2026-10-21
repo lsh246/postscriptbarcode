@@ -52,6 +52,13 @@
 
 (012345678905)   /bwipp.upcEupcAnotCompressible                                    er_tmpl  % UPC-A not compressible
 
+
+% Figures
+
+(00123457)       [1 1 1 1 1 2 3 2 2 2 1 2 2 1 2 1 4 1 1 2 3 1 1 1 2 3 1 1 1 1 1 1 1] eq_tmpl  % GS1 General Specifications 9.0 Figure 5.2.2.3.4-1, same
+(00783491)       [1 1 1 1 1 2 3 2 1 3 1 1 2 1 3 1 1 4 1 1 1 3 2 3 1 1 2 1 1 1 1 1 1] eq_tmpl  % GS1 General Specifications 9.0 Figure 5.2.4.6-5 and 26.0 Figure 5-26, same
+(01234558)       [1 1 1 1 2 2 2 2 1 2 2 1 1 4 1 1 1 3 2 1 2 3 1 1 3 2 1 1 1 1 1 1 1] eq_tmpl  % GS1 General Specifications 26.0 Figures 4-16 and 5-14 (012345000058 by zero-suppression), same
+
 %
 % Smoke test: strictspec renders without error
 %
@@ -91,3 +98,11 @@
 (00123457 12345) (includetext dontdraw addondescent=8)                [-0.0694 -0.1111] descents_tmpl
 (00123457 12345) (includetext dontdraw guarddescent=8)                [-0.1111 -0.1111] descents_tmpl
 (00123457 12345) (includetext dontdraw guarddescent=8 addondescent=0) [-0.1111  0.0   ] descents_tmpl
+
+
+%
+% Check digit: the digit expected in the error, and the digit added to a short input
+%
+{ (01234567) (dontdraw) upce } [/bwipp.upcEbadCheckDigit (Incorrect UPC check digit provided: expected 5, not 7)] isErrorInfo
+{ 10 dict begin /uk.co.terryburton.bwipp.report 1 dict def (0123456) (dontdraw) upce pop uk.co.terryburton.bwipp.report /checkdigit get end } (5) isEqual
+{ 10 dict begin /uk.co.terryburton.bwipp.report 1 dict def (01234565) (dontdraw) upce pop uk.co.terryburton.bwipp.report /checkdigit known end } false isEqual

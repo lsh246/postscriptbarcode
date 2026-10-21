@@ -124,6 +124,17 @@ begin
 >> readonly def
 
 %
+% Punctuation compression pairs keyed by leading character code, giving
+% the trailing character code and the pair token
+%
+/azteccode.pcompnum <<
+    //azteccode.pcomp {
+        exch dup length string cvs  % Dict keys are names; convert back
+        dup 0 get 3 1 roll 1 get exch 2 array astore
+    } forall
+>> readonly def
+
+%
 % Bit length of latch between states
 %
 /azteccode.latlen [
@@ -209,12 +220,14 @@ begin
 
 /azteccode.encfuncs [ /encu /encl /encm /encp /encd ] readonly def
 /azteccode.states [ //azteccode.u //azteccode.l //azteccode.m //azteccode.p //azteccode.d //azteccode.b ] readonly def
+/azteccode.statesnotb //azteccode.states 0 5 getinterval readonly def
+/azteccode.statesbackto //azteccode.states 0 3 getinterval readonly def  % backto is only ever U, L or M
 /azteccode.charsizes [ 5 5 5 5 4 8 ] readonly def
 
 %
 % FIFO cache for ECC polynomials
 %
-% 551 unique keys (5 GFs, single-block up to 1581 coeffs); memory-bounded
+% 2901 unique keys (5 GFs, single-block up to 1663 coeffs); memory-bounded
 %
 /azteccode.coeffscachemax 551 def     % Override with global_ctx.azteccode.coeffscachemax
 /azteccode.coeffscachelimit 6000 def  % Override with global_ctx.azteccode.coeffscachelimit
@@ -228,18 +241,26 @@ begin
     /coeffs [ 1 rsnc {0} repeat ] def
     1 1 rsnc {  % i
         coeffs 1 index 2 copy 1 sub get put      % coeffs[i] = coeffs[i-1]
-        rsalog 1 index get                       % ai = rsalog[i]
-        exch 1 sub -1 1 {  % for j in i-1 -> 1
+        dup 1 sub -1 1 {  % for j in i-1 -> 1
             coeffs exch 2 copy get               % ... coeffs j coeffs[j]
-            3 index                              % ... ai
-            rsprod                               % p = coeffs[j] * ai
+            rslog exch get 3 index add           % ... log(coeffs[j]) + i
+            rsalog exch get                      % p = coeffs[j] * ai
             coeffs 2 index 1 sub get             % ... coeffs[j-1]
             xor put                              % coeffs[j] = p ^ coeffs[j-1]
         } for
-        coeffs 0 2 copy get 3 index rsprod put   % coeffs[0] = coeffs[0] * ai
-        pop  % ai
+        coeffs 0 2 copy get                      % ... coeffs 0 coeffs[0]
+        rslog exch get 3 index add               % ... log(coeffs[0]) + i
+        rsalog exch get put                      % coeffs[0] = coeffs[0] * ai
+        pop  % i
     } for
-    coeffs
+
+    %
+    % Deliver the coefficients reversed and in the log domain, with -1
+    % denoting a zero coefficient, as rsecbinary requires
+    %
+    [ rsnc 1 sub -1 0 {
+        coeffs exch get dup 0 ne { rslog exch get } { pop -1 } ifelse
+    } for ] readonly
 } bind def
 
 /azteccode.coeffscache azteccode.coeffscachemax azteccode.coeffscachelimit //fifocache exec def
@@ -276,13 +297,15 @@ begin
     /charvals charvals readonly def
 
     %
-    % Calculate the log and anti-log tables for each GF
+    % Calculate the log and anti-log tables for each GF, the anti-log
+    % tables spanning two periods so that log-sums resolve without a
+    % modulo reduction
     %
     /rstables [
         //azteccode.rsparams {
             dup length 0 ne {
                 aload pop /rspm exch def /rsgf exch def
-                /rsalog [ 1 rsgf 1 sub { dup 2 mul dup rsgf ge {rspm xor} if } repeat ] def
+                /rsalog [ 1 rsgf 2 mul 2 sub { dup 2 mul dup rsgf ge {rspm xor} if } repeat ] def
                 /rslog rsgf array def
                 1 1 rsgf 1 sub {dup rsalog exch get exch rslog 3 1 roll put} for
                 [ rslog rsalog ]
@@ -291,6 +314,47 @@ begin
             } ifelse
         } forall
     ] readonly def
+
+    %
+    % Latch sequences for resuming from Binary, indexed by backto then by
+    % target state: the free in-band return marker to backto followed by
+    % the re-latch from backto to the target, at cost latlen[backto][target]
+    %
+    /bexitseq [
+        //azteccode.statesbackto {
+            /bt exch def
+            [
+                //azteccode.states {
+                    /y exch def
+                    [
+                        //azteccode.latseq //azteccode.b get bt get aload pop
+                        //azteccode.latseq bt get y get aload pop
+                    ]
+                } forall
+            ]
+        } forall
+    ] readonly def
+
+    %
+    % For each pair token: the raw character pair and the state, if any,
+    % that encodes both characters natively. P never qualifies since its
+    % charset has neither trailing character (SP, LF); it uses the pair
+    % codeword itself.
+    %
+    /pairdata //azteccode.pcomp length dict def
+    //azteccode.pcomp {
+        /psent exch def
+        /pstr exch dup length string cvs def  % Dict keys are names; convert back
+        /praw [ pstr 0 get pstr 1 get ] def
+        /pnative -1 def
+        //azteccode.statesnotb {
+            /pst exch def
+            charvals pst get pstr 0 get known
+            charvals pst get pstr 1 get known and { /pnative pst def } if
+        } forall
+        pairdata psent [ praw pnative ] put
+    } forall
+    /pairdata pairdata readonly def
 
     /init { //azteccode.latevars {def} forall } def
 
@@ -310,7 +374,7 @@ begin
 
 /azteccode {
 
-    128 dict begin
+    135 dict begin
     {
 
     (input.processoptions) //azteccode.before exec
@@ -324,6 +388,9 @@ begin
     /raw false def
     /parse false def
     /parsefnc false def
+    /sampos -1 def
+    /samtotal -1 def
+    /samid () def
     /strictspec false def
     /propspec false def
     /loosespec false def
@@ -334,7 +401,8 @@ begin
     /xmin -1.0 def
     /xmax -1.0 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -343,6 +411,9 @@ begin
         dontdraw /uk.co.terryburton.bwipp.global_ctx dup where {exch get /enabledontdraw known} {pop false} ifelse and
         /uk.co.terryburton.bwipp._dontdraw dup where {exch get} {pop false} ifelse or not
     def
+
+    % Set by aztecmesas, which lays out the codewords of its own symbol sizes
+    /mesa /uk.co.terryburton.bwipp._aztecmesa dup where {exch get} {pop null} ifelse def
 
     /modunit 2 def
     /uk.co.terryburton.bwipp.global_ctx dup where {
@@ -366,7 +437,7 @@ begin
     } if
 
     barcode length 20000 gt {
-        /bwipp.azteccodeinputTooLong (The input data is too long) //raiseerror exec
+        /bwipp.azteccodeInputTooLong (The input data is too long) //raiseerror exec
     } if
 
     eclevel 5 lt eclevel 95 gt or {
@@ -425,6 +496,25 @@ begin
         } if
     } if
 
+    /structapp sampos -1 ne samtotal -1 ne or samid () ne or def
+    structapp {
+        format (rune) eq readerinit or raw or {
+            /bwipp.aztecSAMunavailable (Structured Append is not available for runes, reader initialisation or raw bits) //raiseerror exec
+        } if
+        sampos -1 eq samtotal -1 eq or {
+            /bwipp.aztecSAMincomplete (Structured Append requires sampos and samtotal) //raiseerror exec
+        } if
+        samtotal 2 lt samtotal 26 gt or {
+            /bwipp.aztecBadSAMtotal (The samtotal must be from 2 to 26) //raiseerror exec
+        } if
+        sampos 1 lt sampos samtotal gt or {
+            /bwipp.aztecBadSAMpos (The sampos must be from 1 to samtotal) //raiseerror exec
+        } if
+        samid { 32 eq {
+            /bwipp.aztecBadSAMid (The samid must not contain spaces) //raiseerror exec
+        } if } forall
+    } if
+
     (input.validate) //azteccode.after exec
 
     %
@@ -433,14 +523,60 @@ begin
     (input.preprocess) //azteccode.before exec
 
     /fn1 -1 def
+    /fna -2 def  % FNC1 in second position, after an AIM application indicator
     /fncvals <<
         /parse parse
         /parsefnc parsefnc
         /eci true
         (FNC1) fn1
+        (FNC@) fna
     >> def
     barcode fncvals //parseinput exec /msg exch def
     /msglen msg length def
+
+    %
+    % FNC1 in second position follows an AIM application indicator of one letter or two digits
+    %
+    /fnc1second msglen 0 gt { msg 0 get fna eq } { false } ifelse def
+    fnc1second {
+        /appindlen msg 1 get dup 48 ge exch 57 le and { 2 } { 1 } ifelse def
+        /msg [
+            msg 1 appindlen getinterval aload pop
+            fn1
+            msg appindlen 1 add msglen appindlen sub 1 sub getinterval aload pop
+        ] def
+    } if
+    parsefnc {  % Function characters only come from parsefnc
+        msg {
+            fna eq {
+                /bwipp.azteccodeFNC1secondNotFirst (FNC1 in second position must be declared at the start of the data) //raiseerror exec
+            } if
+        } forall
+    } if
+
+    %
+    % ECIs are not available with FNC1 in second position, or in first position including after leading ECIs
+    %
+    fnc1second
+    msg {  % Skip leading ECIs
+        dup -1000000 gt {
+            fn1 eq or
+            exit
+        } if
+        pop
+    } forall
+    {
+        msg {
+            -1000000 le {
+                /bwipp.azteccodeECIwithFNC1 (ECIs are not available with FNC1 in first or second position) //raiseerror exec
+            } if
+        } forall
+    } if
+
+    % Absolute capacity is 32-layer full at eclevel=5 ecaddchars=3, numeric.
+    msglen 4729 gt {
+        /bwipp.azteccodeInputTooLong (The input data is too long) //raiseerror exec
+    } if
 
     (input.preprocess) //azteccode.after exec
 
@@ -450,8 +586,27 @@ begin
     (input.encoding) //azteccode.before exec
 
     /msgbits () def
-    format (rune) ne raw and {/msgbits barcode def} if
+    format (rune) ne raw and {
+        barcode {
+            dup 48 ne exch 49 ne and {
+                /bwipp.aztecBadRawBits (Raw data must contain only the bits 0 and 1) //raiseerror exec
+            } if
+        } forall
+        /msgbits barcode def
+    } if
     format (rune) ne raw not and {
+
+        %
+        % Structured Append header data, which follows the M/L U/L flag: the message ID between spaces, if any, then the position and total as letters
+        %
+        structapp {
+            /msg [
+                samid () ne { 32 samid {} forall 32 } if
+                sampos 64 add samtotal 64 add
+                msg aload pop
+            ] def
+            /msglen msg length def
+        } if
 
         /charsize {
             dup 0 ge {
@@ -470,78 +625,207 @@ begin
         /e //azteccode.e def
 
         %
-        % Each char adds 1, latches add up to 3
+        % Merge punctuation pairs into single pair tokens. The leading and
+        % trailing character sets are disjoint, so pairs cannot overlap and
+        % greedy merging with the previously emitted token is safe.
         %
-        /maxseqlen msglen 4 mul def
+        mark
+        msg {                                            % ... prev ch
+            dup 32 eq 1 index 10 eq or {                 % Only SP or LF completes a pair
+                counttomark 2 ge {
+                    1 index                              % ... prev ch prev
+                    //azteccode.pcompnum 1 index known {
+                        //azteccode.pcompnum exch get    % ... prev ch [trail token]
+                        dup 0 get 2 index eq {
+                            1 get 3 1 roll pop pop       % ... token
+                        } {
+                            pop
+                        } ifelse
+                    } {
+                        pop
+                    } ifelse
+                } if
+            } if
+        } forall
+        counttomark array astore /msg exch def pop
+        /msglen msg length def
 
-        /seq0 [ 6 { maxseqlen { array } stopped {
-            pop /bwipp.azteccodeInputTooLarge (The input data exceeds the implementation limits) //raiseerror exec
-        } if } repeat ] def
-        /seq1 [ 6 { maxseqlen { array } stopped {
-            pop /bwipp.azteccodeInputTooLarge (The input data exceeds the implementation limits) //raiseerror exec
-        } if } repeat ] def
-        /len0 6 array def  0 1 5 { len0 exch 0 put } for
-        /len1 6 array def
-
-        /curseq seq0 def  /curseqlen len0 def
-        /nxtseq seq1 def  /nxtseqlen len1 def
+        %
+        % Codeword sequences are held as persistent chains of segments. Each
+        % chain head is null or a node [parent_node, segment_array]; the final
+        % sequence is materialised once by walking the chain. For the B-mode
+        % run-length check we keep a counter rather than rescan the chain.
+        %
+        /curseqhd  [ //azteccode.states length { null } repeat ] def
+        /nxtseqhd  [ //azteccode.states length { null } repeat ] def
+        /curseqlen [ //azteccode.states length { 0    } repeat ] def
+        /nxtseqlen [ //azteccode.states length { 0    } repeat ] def
+        /curseqbb  0 def  /nxtseqbb 0 def
 
         %          U  L  M  P  D  B
         /curlen [  0  e  e  e  e  e ] def
 
-        /backto //azteccode.u def  % U
-        /lastchar () def
+        /backto //azteccode.u def
 
-        % Derive the optimal sequences ending in each state
+        %
+        % Flatten a chain of [parent, segment] cons cells of total length L
+        % into a fresh array. The chain's deepest node holds the prefix, so
+        % we walk head-to-root and write each segment into the tail of the
+        % output, advancing pos backwards.
+        %
+        /flatten {  % hd len -> array
+
+            dup array 3 1 roll                           % pos = len; out = array(len)
+
+            {                                            % out hd pos
+                1 index null eq { exit } if              % done when hd is null
+                1 index 1 get                            % ... seg = hd[1]
+                exch 1 index length sub                  % ... pos -= length(seg)
+                3 index 1 index 3 index putinterval      % out[pos..] = seg
+                exch pop                                 % drop seg
+                exch 0 get exch                          % hd = hd[0]
+            } loop
+
+            pop pop                                      % return out
+
+        } def
+
+        %
+        % Adopt an improved latch path x -> y found during relaxation
+        %
+        /relaximprove {  % x y cost -> --
+            /cost exch def
+            /y exch def
+            /x exch def
+            curlen y cost put
+            /latyseg //azteccode.latseq x get y get def
+            curseqhd y
+                latyseg length 0 eq
+                { curseqhd x get }
+                { [ curseqhd x get latyseg ] }
+                ifelse
+            put
+            curseqlen y curseqlen x get latyseg length add put
+            y //azteccode.b eq {
+                % Recompute B-chain byte-count: latseg may contain sb
+                /nb 0 def
+                latyseg { //azteccode.sb eq {0} {nb 1 add} ifelse /nb exch def } forall
+                /curseqbb nb def
+                /backto x //azteccode.p eq x //azteccode.d eq or {//azteccode.u} {x} ifelse def
+            } if
+        } def
+
+        %
+        % Adopt an improved resumption of the B chain, re-latching from
+        % backto to y. Re-entering B never improves on staying in B, so y
+        % is never B here and backto and the byte-run count are unchanged.
+        %
+        /bexitimprove {  % y cost -> --
+            /cost exch def
+            /y exch def
+            curlen y cost put
+            /latyseg bexitseqbt y get def
+            curseqhd y [ curseqhd //azteccode.b get latyseg ] put
+            curseqlen y curseqlen //azteccode.b get latyseg length add put
+        } def
+
         msg {
 
             /char exch def
 
-            %
-            % Check for optimisations in the current sequences by latching from x to y
-            %
-            {  % loop
-                /imp false def
-                //azteccode.states {
-                    /x exch def
-                    //azteccode.states {
-                        /y exch def
-                        x //azteccode.b ne y backto eq or {  % Only B -> backto
-                            /cost curlen x get //azteccode.latlen x get y get add def
-                            cost curlen y get lt {
-                                curlen y cost put
-                                % Copy curseq[x] to curseq[y] and append latseq codes
-                                /srclen curseqlen x get def
-                                srclen 0 gt {
-                                    curseq y get 0 curseq x get 0 srclen getinterval putinterval
-                                } if
-                                //azteccode.latseq x get y get {
-                                    curseq y get srclen 3 -1 roll put
-                                    /srclen srclen 1 add def
-                                } forall
-                                curseqlen y srclen put
-                                y //azteccode.b eq {  % Set backto to previous state
-                                    /backto x //azteccode.p eq x //azteccode.d eq or {//azteccode.u} {x} ifelse def
-                                } if
-                                /imp true def
-                            } if
-                        } if
-                    } forall
+            % Let each state adopt a cheaper chain from another state by
+            % latching, in a single pass: the latlen/latseq tables are
+            % transitively closed and passing through B never improves a
+            % chain, so one hop from each non-B state reaches every target
+            % optimally. The B chain resumes at backto for free and
+            % re-latches from there, also in one hop, via the composite
+            % bexitseq sequences.
+            //azteccode.statesnotb {
+                /x exch def
+                /costx curlen x get def
+                /latrowx //azteccode.latlen x get def
+                //azteccode.states {                 % y
+                    latrowx 1 index get costx add    % y cost
+                    dup curlen 3 index get lt {
+                        x 3 1 roll relaximprove
+                    } {
+                        pop pop
+                    } ifelse
                 } forall
-                imp not {exit} if  % Repeat unless no improvement
-            } loop
+            } forall
+            /costb curlen //azteccode.b get def
+            /latrowbt //azteccode.latlen backto get def
+            /bexitseqbt bexitseq backto get def
+            //azteccode.states {                     % y
+                latrowbt 1 index get costb add       % y cost
+                dup curlen 3 index get lt {
+                    bexitimprove
+                } {
+                    pop pop
+                } ifelse
+            } forall
 
-            %
-            % Determine optimal next sequences for each valid encoding
-            %
             %          U  L  M  P  D  B
             /nxtlen [  e  e  e  e  e  e ] def
-            0 1 5 { nxtseqlen exch 0 put } for
+            //azteccode.states { nxtseqhd  exch null put } forall
+            //azteccode.states { nxtseqlen exch 0    put } forall
+            /nxtseqbb 0 def
+
+            char //azteccode.p2 le char //azteccode.p5 ge and {
+
+                %
+                % Append a pair token to each state as the cheapest of: a
+                % single codeword in P (reached by latching, which
+                % relaxation has already offered, or by shifting); the two
+                % characters natively in M (CR LF) or D (". " and ", ");
+                % or two bytes extending a B run
+                %
+                pairdata char get aload pop /pnative exch def /praw exch def
+
+                % Pair codeword in P
+                /cost curlen //azteccode.p get 5 add def
+                cost nxtlen //azteccode.p get lt {
+                    nxtlen //azteccode.p cost put
+                    nxtseqhd //azteccode.p [ curseqhd //azteccode.p get [ char ] ] put
+                    nxtseqlen //azteccode.p curseqlen //azteccode.p get 1 add put
+                } if
+
+                % Native character pair
+                pnative -1 ne {
+                    /cost curlen pnative get //azteccode.charsizes pnative get dup add add def
+                    cost nxtlen pnative get lt {
+                        nxtlen pnative cost put
+                        nxtseqhd pnative [ curseqhd pnative get praw ] put
+                        nxtseqlen pnative curseqlen pnative get 2 add put
+                    } if
+                } if
+
+                % Shifted pair codeword, remaining in the shifting state
+                //azteccode.statesnotb {
+                    /y exch def
+                    /cost curlen y get //azteccode.shftlen y get //azteccode.p get add 5 add def
+                    cost nxtlen y get lt {
+                        nxtlen y cost put
+                        nxtseqhd y [ curseqhd y get [ //azteccode.sp char ] ] put
+                        nxtseqlen y curseqlen y get 2 add put
+                    } if
+                } forall
+
+                % Byte pair
+                /cost curlen //azteccode.b get //azteccode.charsizes //azteccode.b get dup add add def
+                cost nxtlen //azteccode.b get lt {
+                    nxtlen //azteccode.b cost put
+                    nxtseqhd //azteccode.b [ curseqhd //azteccode.b get praw ] put
+                    nxtseqlen //azteccode.b curseqlen //azteccode.b get 2 add put
+                    /nxtseqbb curseqbb 2 add def
+                } if
+
+            } {
 
             //azteccode.states {
                 /x exch def
 
-                { % loop for common exit
+                {  % loop for common exit
 
                     %
                     % Skip states that cannot encode character
@@ -552,41 +836,39 @@ begin
                         x //azteccode.p ne {exit} if  % Only P can encode FNC1 and ECI
                     } ifelse
 
-                    %
-                    % Extend directly: copy curseq[x] + char to nxtseq[x]
-                    %
-                    /cost curlen x get x char charsize add def
+                    % Append the character in state x: nxtseq[x] := curseq[x] + [char]
+                    /csize x char charsize def
+                    /cost curlen x get csize add def
                     cost nxtlen x get lt {
                         nxtlen x cost put
-                        /srclen curseqlen x get def
-                        srclen 0 gt {
-                            nxtseq x get 0 curseq x get 0 srclen getinterval putinterval
-                        } if
-                        nxtseq x get srclen char put
-                        nxtseqlen x srclen 1 add put
+                        nxtseqhd x [ curseqhd x get [ char ] ] put
+                        nxtseqlen x curseqlen x get 1 add put
+                        x //azteccode.b eq { /nxtseqbb curseqbb 1 add def } if
                     } if
 
-                    %
-                    % Optimise for direct shifts from y to x
-                    %
                     x //azteccode.b eq {exit} if  % B is treated as a latch
-                    //azteccode.states {
-                        /y exch def
-                        y //azteccode.b eq {exit} if
-                        x y ne {
-                            /cost curlen y get //azteccode.shftlen y get x get add x char charsize add def
-                            cost nxtlen y get lt {
+
+                    % Append the character by shifting y -> x (y != x, y != B; stays in y)
+                    //azteccode.states {                                            % y
+                        dup //azteccode.b eq {pop exit} if
+                        dup x eq {
+                            pop
+                        } {
+                            curlen 1 index get
+                            //azteccode.shftlen 2 index get x get add csize add     % y cost
+                            dup nxtlen 3 index get lt {
+                                /cost exch def
+                                /y exch def
                                 nxtlen y cost put
-                                % Copy curseq[y] + shift + char to nxtseq[y]
-                                /srclen curseqlen y get def
-                                srclen 0 gt {
-                                    nxtseq y get 0 curseq y get 0 srclen getinterval putinterval
-                                } if
-                                nxtseq y get srclen x //azteccode.u eq {//azteccode.su} {//azteccode.sp} ifelse put
-                                nxtseq y get srclen 1 add char put
-                                nxtseqlen y srclen 2 add put
-                            } if
-                        } if
+                                nxtseqhd y [
+                                    curseqhd y get
+                                    [ x  //azteccode.u eq {//azteccode.su} {//azteccode.sp} ifelse  char ]
+                                ] put
+                                nxtseqlen y curseqlen y get 2 add put
+                            } {
+                                pop pop
+                            } ifelse
+                        } ifelse
                     } forall
 
                     exit
@@ -594,104 +876,19 @@ begin
 
             } forall
 
-            %
-            % Optimise using P compression
-            %
-            lastchar () ne char 0 ge and {
-                /pchars 2 string dup 0 lastchar put dup 1 char put def
-                //azteccode.pcomp pchars known {
-                    //azteccode.states {
-                        /i exch def
-                        i //azteccode.b eq {exit} if
-                        /inP true def  % U and L can't encode CR, comma, dot or colon
-                        i //azteccode.m eq {  % M can encode CR
-                            lastchar 13 eq { /inP false def } if
-                        } {
-                            i //azteccode.d eq {  % D can encode comma and dot
-                                lastchar 44 eq lastchar 46 eq or { /inP false def } if
-                            } if
-                        } ifelse
-                        /curseqilen curseqlen i get def
-                        inP curlen i get nxtlen i get lt and {
-                            /lastld false def
-                            /lastsp false def
-                            /lastidx -1 def
-                            curseqilen 1 sub -1 0 {  % Search backwards for lastchar
-                                /idx exch def
-                                /ch curseq i get idx get def
-                                lastidx -1 eq {
-                                    ch lastchar eq {
-                                        /lastidx idx def
-                                        idx 0 gt {
-                                            curseq i get idx 1 sub get //azteccode.sp eq { /lastsp true def } if  % Preceded by P/S
-                                        } if
-                                    } if
-                                } {  % Found lastchar, check latch
-                                    ch //azteccode.sb eq {  % In B/S, do nothing
-                                        /lastidx -1 def
-                                        exit
-                                    } if
-                                    ch 0 lt ch //azteccode.ld ge and {  % If have latch
-                                        i //azteccode.p eq {
-                                            ch //azteccode.ld eq { /lastld true def } if  % Set flag if D/L for adjustment below
-                                        } {
-                                            ch //azteccode.lp ne { /inP lastsp def } if  % If not P/L only in P if have P/S
-                                        } ifelse
-                                        exit
-                                    } if
-                                } ifelse
-                            } for
-                            inP lastidx 0 ge and {
-                                nxtlen i curlen i get put
-                                lastidx curseqilen 1 sub lt {  % If lastchar not at end of sequence
-                                    i //azteccode.p eq {
-                                        lastld { nxtlen i nxtlen i get 1 add put } if  % Adjust count if D/L
-                                        % Copy curseq[i], move lastchar to end and replace with pcomp
-                                        /srclen curseqilen def
-                                        nxtseq i get 0 curseq i get 0 lastidx getinterval putinterval
-                                        nxtseq i get lastidx curseq i get lastidx 1 add srclen lastidx sub 1 sub getinterval putinterval
-                                        nxtseq i get srclen 1 sub //azteccode.pcomp pchars get put
-                                        nxtseqlen i srclen put
-                                    } {
-                                        % Copy curseq[i] and replace lastchar in situ
-                                        curseqilen 0 gt {
-                                            nxtseq i get 0 curseq i get 0 curseqilen getinterval putinterval
-                                        } if
-                                        nxtseq i get lastidx //azteccode.pcomp pchars get put
-                                        nxtseqlen i curseqilen put
-                                    } ifelse
-                                } {
-                                    % Copy curseq[i] except last element, append pcomp
-                                    /srclen curseqilen 1 sub def
-                                    srclen 0 gt {
-                                        nxtseq i get 0 curseq i get 0 srclen getinterval putinterval
-                                    } if
-                                    nxtseq i get srclen //azteccode.pcomp pchars get put
-                                    nxtseqlen i srclen 1 add put
-                                } ifelse
-                            } if
-                        } if
-                    } forall
-                } if
-            } if
+            } ifelse
 
-            %
-            % Account for binary extension for 32 or more bytes
-            %
-            nxtseqlen //azteccode.b get 0 gt {
-                /numbytes 0 def
-                0 1 nxtseqlen //azteccode.b get 1 sub {
-                    nxtseq //azteccode.b get exch get
-                    //azteccode.sb eq {0} {numbytes 1 add} ifelse /numbytes exch def
-                } for
-                numbytes 32 eq {nxtlen //azteccode.b nxtlen //azteccode.b get 11 add put} if
+            % Charge the extended-length overhead when a B run grows past
+            % 31 bytes (the 11-bit length field, crossed stepping by one
+            % character or by a byte pair)
+            nxtseqbb 32 eq nxtseqbb 33 eq curseqbb 31 eq and or {
+                nxtlen //azteccode.b 2 copy get 11 add put
             } if
 
             /curlen nxtlen def
-            % Swap cur and nxt buffers
-            curseq nxtseq /curseq exch def /nxtseq exch def
-            curseqlen nxtseqlen /curseqlen exch def /nxtseqlen exch def
-            /lastchar char 0 ge {char} {()} ifelse def
+            curseqhd  nxtseqhd   /curseqhd exch def   /nxtseqhd exch def
+            curseqlen nxtseqlen  /curseqlen exch def  /nxtseqlen exch def
+            /curseqbb nxtseqbb def
 
         } forall
 
@@ -699,13 +896,17 @@ begin
         % Select the optimal sequence
         %
         /minseq //azteccode.e def
+        /bestst -1 def
         //azteccode.states {
             /i exch def
             curlen i get minseq lt {
                 /minseq curlen i get def
-                /seq curseq i get 0 curseqlen i get getinterval def
+                /bestst i def
             } if
         } forall
+        bestst -1 ne {
+            /seq curseqhd bestst get curseqlen bestst get flatten def
+        } if
 
         %
         % Encoding functions
@@ -820,6 +1021,10 @@ begin
         } loop
         /msgbits msgbits 0 j getinterval def
 
+        structapp {  % Flag: M/L U/L from the initial Upper state
+            /msgbits msgbits length 10 add string dup 0 (1110111101) putinterval dup 10 msgbits putinterval def
+        } if
+
     } if
 
     options /debugbits known
@@ -827,9 +1032,48 @@ begin
     and { /bwipp.debugbits msgbits //raiseerror exec } if
 
     %
+    % Expand message bits into codewords of bpcw bits avoiding codewords with all zeros or all ones
+    %
+    /allzero {dup length (000000000000) 0 3 -1 roll getinterval eq} def
+    /allones {dup length (111111111111) 0 3 -1 roll getinterval eq} def
+    /tocws {
+        /cws msgbits length bpcw 1 sub idiv 1 add array def  % Each codeword takes at least bpcw-1 bits
+        /m 0 def /c 0 def
+        {
+            msgbits length m le {exit} if
+            msgbits length m sub bpcw ge {
+                /cwb msgbits m bpcw 1 sub getinterval def        % All but last bit
+                /cwf msgbits m bpcw add 1 sub 1 getinterval def  % Last bit
+                cwb allzero {/cwf (1) def /m m 1 sub def} if     % Flip last bit to avoid zeros
+                cwb allones {/cwf (0) def /m m 1 sub def} if     % Flip last bit to avoid ones
+                % Concatenate the bits
+                12 string dup 0 cwb putinterval
+                dup bpcw 1 sub cwf putinterval
+                0 bpcw getinterval
+                /cwb exch def
+            } {  %  Final codeword
+                /cwb msgbits m msgbits length m sub getinterval def
+                /cwb (111111111111) 12 string copy dup 0 cwb putinterval 0 bpcw getinterval def
+                cwb allones {cwb cwb length 1 sub (0) putinterval} if  % Prevent all ones
+            } ifelse
+            % Conversion of binary data into byte array
+            /cw 0 def
+            0 1 bpcw 1 sub {
+                /i exch def
+                /cw cw 2 bpcw i sub 1 sub exp cvi cwb i get 48 sub mul add def
+            } for
+            cws c cw put
+            /m m bpcw add def
+            /c c 1 add def
+        } loop
+        cws 0 c getinterval
+    } def
+
+    %
     % Lookup the most appropriate symbol specification
     %
-    //azteccode.metrics {
+    /stuffedbpcw -1 def
+    mesa null eq {//azteccode.metrics} {mesa /metrics get} ifelse {
         /m exch def
         /frmt m 0 get def                          % Format of the symbol
         /mlyr m 1 get def                          % Data layers
@@ -839,11 +1083,17 @@ begin
         /numecw ncws eclevel mul 100 div ecaddchars add ceiling cvi def
         msgbits length 0 eq {/numecw 0 def} if     % Error correction codewords
         /numdcw ncws numecw sub def                % Data codewords
+        frmt (compact) eq numdcw 64 gt and {/numdcw 64 def} if  % Compact mode message counts at most 64
+        mesa null ne { numdcw mesa /maxdcw get gt { /numdcw mesa /maxdcw get def } if } if  % The Mesa Mode Message counts at most maxdcw
         /okay true def
         format frmt ne {/okay false def} if
         readerinit icap 1 ne and {/okay false def} if
         layers -1 ne layers mlyr ne and {/okay false def} if
         msgbits length bpcw div ceiling cvi numdcw gt {/okay false def} if
+        okay {  % Bit stuffing may add codewords
+            stuffedbpcw bpcw ne {/stuffed tocws def /stuffedbpcw bpcw def} if
+            stuffed length numdcw gt {/okay false def} if
+        } if
         okay {exit} if
     } forall
 
@@ -852,42 +1102,13 @@ begin
     } if
 
     /layers mlyr def
+    /cws stuffed def
 
     %
-    % Expand message bits into codewords avoiding codewords with all zeros or all ones
+    % Report the choices in the form of the options that select them; a Mesa takes no format
     %
-    /allzero {dup length (000000000000) 0 3 -1 roll getinterval eq} def
-    /allones {dup length (111111111111) 0 3 -1 roll getinterval eq} def
-    /cws ncws array def
-    /m 0 def /c 0 def
-    {
-        msgbits length m le {exit} if
-        msgbits length m sub bpcw ge {
-            /cwb msgbits m bpcw 1 sub getinterval def        % All but last bit
-            /cwf msgbits m bpcw add 1 sub 1 getinterval def  % Last bit
-            cwb allzero {/cwf (1) def /m m 1 sub def} if     % Flip last bit to avoid zeros
-            cwb allones {/cwf (0) def /m m 1 sub def} if     % Flip last bit to avoid ones
-            % Concatenate the bits
-            12 string dup 0 cwb putinterval
-            dup bpcw 1 sub cwf putinterval
-            0 bpcw getinterval
-            /cwb exch def
-        } {  %  Final codeword
-            /cwb msgbits m msgbits length m sub getinterval def
-            /cwb (111111111111) 12 string copy dup 0 cwb putinterval 0 bpcw getinterval def
-            cwb allones {cwb cwb length 1 sub (0) putinterval} if  % Prevent all ones
-        } ifelse
-        % Conversion of binary data into byte array
-        /cw 0 def
-        0 1 bpcw 1 sub {
-            /i exch def
-            /cw cw 2 bpcw i sub 1 sub exp cvi cwb i get 48 sub mul add def
-        } for
-        cws c cw put
-        /m m bpcw add def
-        /c c 1 add def
-    } loop
-    /cws cws 0 c getinterval def
+    mesa null eq { /format format dup length string copy /report //render exec } if
+    format (rune) ne { /layers layers /report //render exec } if
 
     options /debugcws known
     /uk.co.terryburton.bwipp.global_ctx dup where {exch get /enabledebug known} {pop false} ifelse
@@ -897,7 +1118,7 @@ begin
 
     %
     % Reed-Solomon algorithm. Returns rsnc ECC codewords. The GF parameters
-    % (and hence rsprod) vary with rsbt, so both are bound per call.
+    % vary with rsbt, so they are bound per call.
     %
     /rscodes {
 
@@ -908,26 +1129,16 @@ begin
         /rscws exch def
 
         %
-        % Lookup the Reed Solomon error correction parameters for the codeword size
+        % Lookup the Reed Solomon log tables for the codeword size
         %
-        //azteccode.rsparams rsbt get aload pop /rspm exch def /rsgf-1 exch 1 sub def
         rstables rsbt get aload pop /rsalog exch def /rslog exch def
-
-        %
-        % Function to calculate the product in the field
-        %
-        /rsprod {
-            dup 0 ne { 1 index 0 ne {
-               rslog exch get exch rslog exch get add rsgf-1 mod rsalog exch get
-            } { pop pop 0 } ifelse } { pop pop 0 } ifelse
-        } def
 
         (ecc.coeffs) //azteccode.before exec
         /coeffs rsnc rsbt //azteccode.coeffscachefetch exec def
         (ecc.coeffs) //azteccode.after exec
 
         /lfsr rsnc array def
-        {rscws exch get} rscws length coeffs rsnc lfsr /rsprod load //rsecbinary exec
+        {rscws exch get} rscws length coeffs lfsr rslog rsalog //rsecbinary exec
         lfsr
 
         (ecc.cws) //azteccode.after exec
@@ -940,6 +1151,7 @@ begin
     format (full) eq {
         /mode layers 1 sub 11 bitshift cws length 1 sub add def
         readerinit {/mode mode 2#0000010000000000 or def} if
+        mesa null ne {/mode mode mesa /modeflags get or def} if
         /mode [
             mode 2#1111000000000000 and -12 bitshift
             mode 2#0000111100000000 and -8 bitshift
@@ -983,161 +1195,184 @@ begin
     and { /bwipp.debugecc ecws //raiseerror exec } if
 
     /cws [ cws aload pop ecws aload pop ] def
-    format (full) eq {
-        /databits layers layers mul 16 mul layers 112 mul add string def
+
+    mesa null ne {
+        << /layers layers /bpcw bpcw /cws cws /modebits modebits >>
     } {
-        /databits layers layers mul 16 mul layers 88 mul add string def
-    } ifelse
-    0 1 databits length 1 sub {databits exch (0) putinterval} for
-    0 1 ncws 1 sub {
-        /i exch def
-        databits cws i get 2 bpcw string cvrs
-        dup length bpcw exch sub bpcw i mul add databits length ncws bpcw mul sub add
-        exch putinterval
-    } for
 
-    (matrix.layout) //azteccode.before exec
-
-    %
-    % Move to a point in the cartesian plane centered on the bullseye
-    %
-    /cmv {size mul sub mid add} def
-
-    %
-    % Move to a bit position within a layer
-    %
-    /lmv {
-        /lbit exch def
-        /llyr exch def
-        /lwid fw llyr 4 mul add def
-        /ldir lbit 2 idiv lwid idiv def
-        ldir 0 eq {  % Top
-            lwid 1 sub 2 idiv neg 1 add lbit 2 idiv lwid mod add
-            fw 1 sub 2 idiv llyr 2 mul add lbit 2 mod add
-            cmv
-        } if
-        ldir 1 eq {  % Right
-            fw 2 idiv llyr 2 mul add lbit 2 mod add
-            lwid 1 sub 2 idiv 1 sub lbit 2 idiv lwid mod sub
-            cmv
-        } if
-        ldir 2 eq {  % Bottom
-            lwid 2 idiv neg 1 add lbit 2 idiv lwid mod add neg
-            fw 2 idiv llyr 2 mul add lbit 2 mod add neg
-            cmv
-        } if
-        ldir 3 eq {  % Left
-            fw 1 sub 2 idiv llyr 2 mul add lbit 2 mod add neg
-            lwid 2 idiv 1 sub lbit 2 idiv lwid mod sub neg
-            cmv
-        } if
-    } def
-
-    %
-    % Create the pixel map
-    %
-    % For full symbols we disregard the reference grid at this stage
-    %
-    format (full) eq {/fw 12 def} {/fw 9 def} ifelse
-    /size fw layers 4 mul add 2 add def
-    /pixs [size size mul {-1} repeat] def
-    /mid size 1 sub 2 idiv size mul size 1 sub 2 idiv add def
-
-    %
-    % Data layers
-    %
-    /i 0 def
-    1 1 layers {
-        /layer exch def
-        0 1 fw layer 4 mul add 8 mul 1 sub {
-            /pos exch def
-            pixs layer pos lmv databits databits length i sub 1 sub get 48 sub put
-            /i i 1 add def
-        } for
-    } for
-
-    %
-    % For full symbols expand the pixel map by inserting the reference grid
-    %
-    format (full) eq {
-        /fw 13 def
-        /size fw layers 4 mul add 2 add layers 10.5 add 7.5 div 1 sub cvi 2 mul add def
-        /mid size size mul 2 idiv def
-        /npixs [size size mul {-2} repeat] def
-        0 16 size 2 idiv {
+        format (full) eq {
+            /databits layers layers mul 16 mul layers 112 mul add string def
+        } {
+            /databits layers layers mul 16 mul layers 88 mul add string def
+        } ifelse
+        0 1 databits length 1 sub {databits exch (0) putinterval} for
+        0 1 ncws 1 sub {
             /i exch def
-            0 1 size 1 sub {
-                /j exch def
-                npixs size 2 idiv neg j add i cmv     [size 2 idiv j add i add 1 add 2 mod] putinterval
-                npixs size 2 idiv neg j add i neg cmv [size 2 idiv j add i add 1 add 2 mod] putinterval
-                npixs i size 2 idiv neg j add cmv     [size 2 idiv j add i add 1 add 2 mod] putinterval
-                npixs i neg size 2 idiv neg j add cmv [size 2 idiv j add i add 1 add 2 mod] putinterval
+            databits cws i get 2 bpcw string cvrs
+            dup length bpcw exch sub bpcw i mul add databits length ncws bpcw mul sub add
+            exch putinterval
+        } for
+
+        (matrix.layout) //azteccode.before exec
+
+        %
+        % Move to a point in the cartesian plane centered on the bullseye
+        %
+        /cmv {size mul sub mid add} def
+
+        %
+        % Move to a bit position within a layer
+        %
+        /lmv {
+            /lbit exch def
+            /llyr exch def
+            /lwid fw llyr 4 mul add def
+            /ldir lbit 2 idiv lwid idiv def
+            ldir 0 eq {  % Top
+                lwid 1 sub 2 idiv neg 1 add lbit 2 idiv lwid mod add
+                fw 1 sub 2 idiv llyr 2 mul add lbit 2 mod add
+                cmv
+            } if
+            ldir 1 eq {  % Right
+                fw 2 idiv llyr 2 mul add lbit 2 mod add
+                lwid 1 sub 2 idiv 1 sub lbit 2 idiv lwid mod sub
+                cmv
+            } if
+            ldir 2 eq {  % Bottom
+                lwid 2 idiv neg 1 add lbit 2 idiv lwid mod add neg
+                fw 2 idiv llyr 2 mul add lbit 2 mod add neg
+                cmv
+            } if
+            ldir 3 eq {  % Left
+                fw 1 sub 2 idiv llyr 2 mul add lbit 2 mod add neg
+                lwid 2 idiv 1 sub lbit 2 idiv lwid mod sub neg
+                cmv
+            } if
+        } def
+
+        %
+        % Create the pixel map
+        %
+        % For full symbols we disregard the reference grid at this stage
+        %
+        format (full) eq {/fw 12 def} {/fw 9 def} ifelse
+        /size fw layers 4 mul add 2 add def
+        /pixs [size size mul {-1} repeat] def
+        /mid size 1 sub 2 idiv size mul size 1 sub 2 idiv add def
+
+        (matrix.layout.data) //azteccode.before exec
+
+        %
+        % Data layers
+        %
+        /i 0 def
+        1 1 layers {
+            /layer exch def
+            0 1 fw layer 4 mul add 8 mul 1 sub {
+                /pos exch def
+                pixs layer pos lmv databits databits length i sub 1 sub get 48 sub put
+                /i i 1 add def
             } for
         } for
-        /j 0 def
-        0 1 npixs length 1 sub {
-            /i exch def
-            npixs i get -2 eq {
-                npixs i pixs j get put
-                /j j 1 add def
-            } if
-        } for
-        /pixs npixs def
-    } if
 
-    %
-    % Finder pattern
-    %
-    /fw fw 2 idiv def
-    fw neg 1 fw {
-        /i exch def
+        (matrix.layout.data) //azteccode.after exec
+
+        (matrix.layout.fixtures) //azteccode.before exec
+
+        %
+        % For full symbols expand the pixel map by inserting the reference grid
+        %
+        format (full) eq {
+            /fw 13 def
+            /size fw layers 4 mul add 2 add layers 10.5 add 7.5 div 1 sub cvi 2 mul add def
+            /mid size size mul 2 idiv def
+            /npixs [size size mul {-2} repeat] def
+            0 16 size 2 idiv {
+                /i exch def
+                0 1 size 1 sub {
+                    /j exch def
+                    npixs size 2 idiv neg j add i cmv     [size 2 idiv j add i add 1 add 2 mod] putinterval
+                    npixs size 2 idiv neg j add i neg cmv [size 2 idiv j add i add 1 add 2 mod] putinterval
+                    npixs i size 2 idiv neg j add cmv     [size 2 idiv j add i add 1 add 2 mod] putinterval
+                    npixs i neg size 2 idiv neg j add cmv [size 2 idiv j add i add 1 add 2 mod] putinterval
+                } for
+            } for
+            /j 0 def
+            0 1 npixs length 1 sub {
+                /i exch def
+                npixs i get -2 eq {
+                    npixs i pixs j get put
+                    /j j 1 add def
+                } if
+            } for
+            /pixs npixs def
+        } if
+
+        %
+        % Finder pattern
+        %
+        /fw fw 2 idiv def
         fw neg 1 fw {
-            /j exch def
-            pixs i j cmv
-            i abs j abs gt {i abs} {j abs} ifelse 1 add 2 mod
-            put
+            /i exch def
+            fw neg 1 fw {
+                /j exch def
+                pixs i j cmv
+                i abs j abs gt {i abs} {j abs} ifelse 1 add 2 mod
+                put
+            } for
         } for
-    } for
 
-    %
-    % Orientation bits
-    %
-    [ [ fw 1 add neg   fw             1 ] [ fw 1 add neg   fw 1 add       1 ]
-      [ fw neg         fw 1 add       1 ] [ fw 1 add       fw 1 add       1 ]
-      [ fw 1 add       fw             1 ] [ fw 1 add       fw neg         1 ]
-      [ fw             fw 1 add       0 ] [ fw 1 add       fw 1 add neg   0 ]
-      [ fw             fw 1 add neg   0 ] [ fw neg         fw 1 add neg   0 ]
-      [ fw 1 add neg   fw 1 add neg   0 ] [ fw 1 add neg   fw neg         0 ]
-    ] {pixs exch aload pop 3 1 roll cmv exch put} forall
+        %
+        % Orientation bits
+        %
+        [ [ fw 1 add neg   fw             1 ] [ fw 1 add neg   fw 1 add       1 ]
+          [ fw neg         fw 1 add       1 ] [ fw 1 add       fw 1 add       1 ]
+          [ fw 1 add       fw             1 ] [ fw 1 add       fw neg         1 ]
+          [ fw             fw 1 add       0 ] [ fw 1 add       fw 1 add neg   0 ]
+          [ fw             fw 1 add neg   0 ] [ fw neg         fw 1 add neg   0 ]
+          [ fw 1 add neg   fw 1 add neg   0 ] [ fw 1 add neg   fw neg         0 ]
+        ] {pixs exch aload pop 3 1 roll cmv exch put} forall
 
-    %
-    % Mode ring
-    %
-    /modemap format (full) eq {//azteccode.modemapfull} {//azteccode.modemapcompact} ifelse def
-    0 1 modemap length 1 sub {
-        pixs modemap 2 index get aload pop cmv modebits 3 index get 48 sub put
-        pop
-    } for
+        (matrix.layout.fixtures) //azteccode.after exec
 
-    (matrix.layout) //azteccode.after exec
+        (matrix.layout.reserve) //azteccode.before exec
 
-    <<
-    /ren /renmatrix
-    /pixs pixs
-    /pixx size
-    /pixy size
-    /height size modunit mul 72 div
-    /width size modunit mul 72 div
-    /strictspec strictspec
-    /loosespec loosespec
-    /xdim xdim
-    /xmin xmin
-    /xmax xmax
-    /modunit modunit
-    /opt options
-    >>
+        %
+        % Mode ring
+        %
+        /modemap format (full) eq {//azteccode.modemapfull} {//azteccode.modemapcompact} ifelse def
+        0 1 modemap length 1 sub {
+            pixs modemap 2 index get aload pop cmv modebits 3 index get 48 sub put
+            pop
+        } for
 
-    _render //renmatrix if
+        (matrix.layout.reserve) //azteccode.after exec
+
+        (matrix.layout) //azteccode.after exec
+
+        <<
+        /ren /renmatrix
+        /pixs pixs
+        /pixx size
+        /pixy size
+        /height size modunit mul 72 div
+        /width size modunit mul 72 div
+        /borderleft 0.0
+        /borderright 0.0
+        /bordertop 0.0
+        /borderbottom 0.0
+        /strictspec strictspec
+        /loosespec loosespec
+        /xdim xdim
+        /xmin xmin
+        /xmax xmax
+        /modunit modunit
+        /opt options
+        >>
+
+        _render //renmatrix if
+
+    } ifelse
 
     } stopped {end stop} if
     end
@@ -1145,7 +1380,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/azteccode dup load /uk.co.terryburton.bwipp defineresource pop
+/azteccode dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 (setup.define) //azteccode.after exec
 end
 /setpacking where {pop setpacking} if

@@ -171,7 +171,7 @@ begin
 
 /onecode {
 
-    32 dict begin
+    42 dict begin
     {
 
     /dontdraw false def
@@ -189,7 +189,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -378,7 +379,7 @@ begin
         } if
     } for
 
-    /height /resolve_height //render exec dup -1 eq { pop 0.15 } if def
+    /resolve_height //render exec dup -1 eq { pop 0.15 } if /height exch def
 
     %
     % Conversion from characters to the OneCode encoding
@@ -411,7 +412,14 @@ begin
     /ren /renlinear
     /bbs bbs
     /bhs bhs
-    /sbs [bhs length 1 sub {1.44 1.872} repeat 1.44]
+    %
+    % Bars of 0.020 and spaces of 0.026 inches, in points, or in modules
+    % under a spec mode, which scales them
+    %
+    /sbs strictspec propspec or
+        { [bhs length 1 sub {1 1.3} repeat 1] }
+        { [bhs length 1 sub {1.44 1.872} repeat 1.44] }
+    ifelse
     /txt txt
     /text1xalign (left)
     /text1font /Helvetica
@@ -434,7 +442,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/onecode dup load /uk.co.terryburton.bwipp defineresource pop
+/onecode dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

@@ -57,7 +57,7 @@ begin
 (setup.define) //codeone.before exec
 
 /codeone.versionopts <<
-   [ (T-16) (T-32) (T-48) (S-10) (S-20) (S-30) (A) (B) (C) (D) (E) (F) (G) (H) ]
+   [ (T) (T-16) (T-32) (T-48) (S) (S-10) (S-20) (S-30) (A) (B) (C) (D) (E) (F) (G) (H) ]
    {dup} forall
 >> readonly def
 
@@ -113,7 +113,7 @@ begin
 %
 % Special characters
 %
-/codeone.fnc1   -1 def  /codeone.fnc3  -2 def
+/codeone.fnc1   -1 def  /codeone.fnc3  -2 def  /codeone.fna   -3 def  % FNC1 in second position, after an AIM application indicator
 /codeone.lc     -5 def  /codeone.lb    -6 def  /codeone.lx    -7 def  /codeone.lt    -8 def  /codeone.ld    -9 def  /codeone.unl -10 def
 /codeone.fnc2  -11 def  /codeone.fnc4 -12 def  /codeone.sft1 -13 def  /codeone.sft2 -14 def  /codeone.sft3 -15 def  /codeone.eci -16 def  /codeone.pad -17 def  /codeone.fnc1ld -18 def
 /codeone.unlcw 255 def
@@ -284,13 +284,15 @@ begin
     /encvals [ avals cvals tvals xvals -1 bvals ] readonly def
 
     %
-    % Calculate the log and anti-log tables for each Galois field
+    % Calculate the log and anti-log tables for each Galois field, the
+    % anti-log tables spanning two periods so that log-sums resolve
+    % without a modulo reduction
     %
     /rstables [
         //codeone.rsparams {
             dup length 0 ne {
                 aload pop /rspm exch def /rsgf exch def
-                /rsalog [ 1 rsgf 1 sub { dup 2 mul dup rsgf ge {rspm xor} if } repeat ] def
+                /rsalog [ 1 rsgf 2 mul 2 sub { dup 2 mul dup rsgf ge {rspm xor} if } repeat ] def
                 /rslog rsgf array def
                 1 1 rsgf 1 sub {dup rsalog exch get exch rslog 3 1 roll put} for
                 [ rslog rsalog ]
@@ -317,42 +319,38 @@ begin
 } {pop} ifelse
 
 %
-% Function to calculate the product in the field
-%
-/codeone.rsprod {
-    dup 0 ne { 1 index 0 ne {
-        rslog exch get exch rslog exch get add gf-1 mod rsalog exch get
-    } { pop pop 0 } ifelse } { pop pop 0 } ifelse
-} bind def
-
-%
 % Generate Reed-Solomon coefficients for given ecpb
 %
 /codeone.gencoeffs {
     /coeffs [ 1 ecpb {0} repeat ] def
     0 1 ecpb 1 sub {  % i
-        rsalog 1 index get                        % ai = rsalog[i]
-        exch dup 1 add                            % ai i i+1
-        coeffs exch 2 copy 1 sub get put          % ai i ; coeffs[i+1] = coeffs[i]
+        dup dup 1 add                             % i i i+1
+        coeffs exch 2 copy 1 sub get put          % i i ; coeffs[i+1] = coeffs[i]
         -1 1 {  % j
             coeffs exch 2 copy get                % ... coeffs j coeffs[j]
-            3 index                               % ... ai
-            //codeone.rsprod exec                 % p = coeffs[j] * ai
+            rslog exch get 3 index add            % ... log(coeffs[j]) + i
+            rsalog exch get                       % p = coeffs[j] * ai
             coeffs 2 index 1 sub get              % ... coeffs[j-1]
             xor put                               % coeffs[j] = p ^ coeffs[j-1]
         } for
         coeffs 0 2 copy get                       % ... coeffs 0 coeffs[0]
-        3 index                                   % ... ai
-        //codeone.rsprod exec put                 % coeffs[0] = coeffs[0] * ai
-        pop  % ai
+        rslog exch get 3 index add                % ... log(coeffs[0]) + i
+        rsalog exch get put                       % coeffs[0] = coeffs[0] * ai
+        pop  % i
     } for
-    coeffs 0 coeffs length 1 sub getinterval
+    %
+    % Deliver the coefficients reversed and in the log domain, with -1
+    % denoting a zero coefficient, as rsecbinary requires
+    %
+    [ ecpb 1 sub -1 0 {
+        coeffs exch get dup 0 ne { rslog exch get } { pop -1 } ifelse
+    } for ] readonly
 } bind def
 
 %
 % FIFO cache for ECC polynomials
 %
-% 9 unique keys: S-type GF31 (4,8,12) + standard GF128 (10,16,22,26,44,70)
+% 9 unique keys: S-type GF32 (4,8,12) + standard GF256 (10,16,22,26,44,70)
 %
 /codeone.coeffscachemax 9 def    % Override with global_ctx.codeone.coeffscachemax
 /codeone.coeffscachelimit 212 def % Override with global_ctx.codeone.coeffscachelimit
@@ -369,8 +367,6 @@ begin
     /ecpb exch def
     /rslog rstables rsbt get 0 get def
     /rsalog rstables rsbt get 1 get def
-    /gf rsalog length def
-    /gf-1 gf 1 sub def
     rsbt 10000 mul ecpb add  % key = rsbt * 10000 + ecpb
     { //codeone.gencoeffs exec }
     { length }
@@ -379,7 +375,7 @@ begin
 
 /codeone {
 
-    128 dict begin
+    139 dict begin
     {
 
     (input.processoptions) //codeone.before exec
@@ -388,6 +384,9 @@ begin
     /version (unset) def
     /parse false def
     /parsefnc false def
+    /readerinit false def
+    /sampos -1 def
+    /samtotal -1 def
     /strictspec false def
     /propspec false def
     /loosespec false def
@@ -398,13 +397,14 @@ begin
     /xmin -1.0 def
     /xmax -1.0 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
 
     barcode length 4000 gt {
-        /bwipp.codeoneinputTooLong (The input data is too long) //raiseerror exec
+        /bwipp.codeoneInputTooLong (The input data is too long) //raiseerror exec
     } if
 
     /_render
@@ -431,12 +431,45 @@ begin
 
     version (unset) ne {
         //codeone.versionopts version known not {
-            /bwipp.codeoneBadVersion (version must be A to H, T-16, T-32, T-48, S-10, S-20 or S-30) //raiseerror exec
+            /bwipp.codeoneBadVersion (version must be A to H, T, T-16, T-32, T-48, S, S-10, S-20 or S-30) //raiseerror exec
         } if
     } if
 
     /stype version 0 1 getinterval (S) eq def
     /ttype version 0 1 getinterval (T) eq def
+
+    % Versions S and T without a size select the smallest of their fixed height that fits
+    /vermatch {  % vers -> bool
+        version (unset) eq {
+            length 1 eq
+        } {
+            version (S) eq version (T) eq or {
+                0 1 getinterval version eq
+            } {
+                version eq
+            } ifelse
+        } ifelse
+    } def
+
+    /structapp sampos -1 ne samtotal -1 ne or def
+    structapp {
+        stype {
+            /bwipp.codeoneSAMstype (Structured Append is not available for S-Type symbols) //raiseerror exec
+        } if
+        sampos -1 eq samtotal -1 eq or {
+            /bwipp.codeoneSAMincomplete (Structured Append requires sampos and samtotal) //raiseerror exec
+        } if
+        samtotal 2 lt samtotal 128 gt or {
+            /bwipp.codeoneBadSAMtotal (The samtotal must be from 2 to 128) //raiseerror exec
+        } if
+        sampos 1 lt sampos samtotal gt or {
+            /bwipp.codeoneBadSAMpos (The sampos must be from 1 to samtotal) //raiseerror exec
+        } if
+    } if
+
+    readerinit stype and {
+        /bwipp.codeoneReaderinitStype (Reader initialisation is not available for S-Type symbols) //raiseerror exec
+    } if
 
     (input.validate.common) //codeone.after exec
 
@@ -557,9 +590,75 @@ begin
             /eci true
             (FNC1) //codeone.fnc1
             (FNC3) //codeone.fnc3
+            (FNC@) //codeone.fna
         >> def
         barcode fncvals //parseinput exec /msg exch def
         /msglen msg length def
+
+        %
+        % Reader initialisation leads with FNC3. Readers do not transmit the data, so FNC1 in first
+        % or second position would declare a format that is never received
+        %
+        readerinit {
+            msglen 0 gt { msg 0 get dup //codeone.fnc1 eq exch //codeone.fna eq or } { false } ifelse {
+                /bwipp.codeoneReaderinitFNC1 (Reader initialisation is not available with FNC1 in first or second position) //raiseerror exec
+            } if
+            /msg msglen 1 add array dup 0 //codeone.fnc3 put dup 1 msg putinterval def
+            /msglen msg length def
+        } if
+
+        %
+        % FNC1 in second position follows an AIM application indicator of one letter or two digits
+        %
+        /fnc1second msglen 0 gt { msg 0 get //codeone.fna eq } { false } ifelse def
+        fnc1second {
+            /appindlen msg 1 get dup 48 ge exch 57 le and { 2 } { 1 } ifelse def
+            /msg [
+                msg 1 appindlen getinterval aload pop
+                //codeone.fnc1
+                msg appindlen 1 add msglen appindlen sub 1 sub getinterval aload pop
+            ] def
+        } if
+        parsefnc {  % Function characters only come from parsefnc
+            msg {
+                //codeone.fna eq {
+                    /bwipp.codeoneFNC1secondNotFirst (FNC1 in second position must be declared at the start of the data) //raiseerror exec
+                } if
+            } forall
+        } if
+
+        %
+        % ECIs are not available with FNC1 in second position, or in first position including after leading ECIs
+        %
+        fnc1second
+        msg {  % Skip leading ECIs
+            dup -1000000 gt {
+                //codeone.fnc1 eq or
+                exit
+            } if
+            pop
+        } forall
+        {
+            msg {
+                -1000000 le {
+                    /bwipp.codeoneECIwithFNC1 (ECIs are not available with FNC1 in first or second position) //raiseerror exec
+                } if
+            } forall
+        } if
+
+        structapp {
+            msglen 0 gt { msg 0 get //codeone.fnc1 eq } { false } ifelse {
+                /bwipp.codeoneSAMfnc1 (Structured Append is not available with FNC1 in first position) //raiseerror exec
+            } if
+            fnc1second {
+                /bwipp.codeoneSAMfnc1second (Structured Append is not available with FNC1 in second position) //raiseerror exec
+            } if
+            msg {
+                //codeone.fnc3 eq {
+                    /bwipp.codeoneSAMfnc3 (Structured Append is not available with reader programming) //raiseerror exec
+                } if
+            } forall
+        } if
 
         %
         % Code One stores ECIs in data
@@ -594,6 +693,11 @@ begin
             /msglen msg length def
         } if
 
+        % Absolute capacity is H format numeric.
+        msglen 3550 gt {
+            /bwipp.codeoneInputTooLong (The input data is too long) //raiseerror exec
+        } if
+
         (input.preprocess) //codeone.after exec
 
         (input.encoding.non_stype) //codeone.before exec
@@ -608,13 +712,7 @@ begin
             /m exch def
             /vers m 0 get def           % Version of symbol
             /dcws m 4 get def           % Data codewords in symbol
-            /okay true def
-            version (unset) eq {
-                vers length 1 ne {/okay false def} if
-            } {
-                version vers ne {/okay false def} if
-            } ifelse
-            okay { dcws } if            % Push dcws
+            vers vermatch { dcws } if   % Push dcws
         } forall
         counttomark array astore /fullcws exch def pop
         /numremcws [ 1480 {10000} repeat ] def
@@ -946,9 +1044,9 @@ begin
                     } if
 
                     %
-                    % Final digit or double-digit into final codeword as ASCII
+                    % Final ASCII character or double-digit into final codeword as ASCII
                     %
-                    i msglen 1 sub eq numD i get 1 eq and
+                    i msglen 1 sub eq { msg i get dup 0 ge exch 127 le and } { false } ifelse
                     i msglen 2 sub eq numD i get 2 eq and or
                     remcws 1 eq and Drem 0 eq and {exit} if
 
@@ -1032,7 +1130,35 @@ begin
         % Derive the codewords
         %
         /cws 1480 array def
-        /mode //codeone.a def /i 0 def /j 0 def {
+        /mode //codeone.a def /i 0 def /j 0 def
+        structapp {  % Group mode up to 15 symbols, otherwise Extended Group mode
+            /i numecis 0 gt { 2 } { 0 } ifelse def  % The Pad and escape that begin ECI data are placed by the header
+            numecis 0 gt sampos 1 eq and  % First symbol with ECIs: Pad, with the escape at the position that the ECI addendum gives
+            samtotal 15 le {
+                { [ 129 233 sampos 1 sub 15 mul samtotal 1 sub add eciesc 1 add ] } { [ sampos 1 sub 15 mul samtotal 1 sub add 233 ] } ifelse
+            } {
+                { [ 129 eciesc 1 add 233 sampos samtotal ] } { [ sampos samtotal 233 ] } ifelse
+            } ifelse
+            addtocws
+        } if
+        % FNC1 in 2nd position must follow an AIM application indicator in ASCII, alone or with a latch to Decimal
+        fnc1second {
+            appindlen 1 eq {
+                avals msg 0 get get addtocws
+            } {
+                2 string dup 0 msg 0 get put dup 1 msg 1 get put avals exch get addtocws
+            } ifelse
+            /i appindlen def
+            numD i 1 add get dup 15 ge exch dup 7 ge exch i add 1 add msglen eq and or {
+                avals //codeone.fnc1ld get addtocws
+                /Dbitslen 0 def  % Initialize Dbits buffer as empty
+                /mode //codeone.d def
+            } {
+                avals //codeone.fnc1 get addtocws
+            } ifelse
+            /i i 1 add def
+        } if
+        {
             i msglen ge {exit} if
             //codeone.encfuncs mode get load exec
         } loop
@@ -1060,8 +1186,11 @@ begin
         /dcpb dcws rsbl idiv def    % Data codewords per block
         /ecpb rscw rsbl idiv def    % Error codewords per block
         /okay true def
-        version (unset) ne version vers ne and {/okay false def} if  % The version must match that supplied
+        vers vermatch not {/okay false def} if  % The version must match that supplied
         cws length dcws gt {/okay false def} if
+        version (S) eq {  % A reader transmits the digit capacity of the version
+            barlen dcws 3 mul 2 idiv gt {/okay false def} if
+        } if
         okay {exit} if
     } forall
 
@@ -1101,7 +1230,7 @@ begin
         /blk exch def
         ecbs blk
         /lfsr ecpb array def
-        {cws exch rsbl mul blk add get} dcpb coeffs ecpb lfsr //codeone.rsprod //rsecbinary exec
+        {cws exch rsbl mul blk add get} dcpb coeffs lfsr rslog rsalog //rsecbinary exec
         lfsr
         put
     } for
@@ -1157,6 +1286,8 @@ begin
     /mmv {cols mul add} def
     /pixs [ rows cols mul {-1} repeat ] def
 
+    (matrix.layout.fixtures) //codeone.before exec
+
     %
     % Centre pattern
     %
@@ -1196,6 +1327,10 @@ begin
     %
     //codeone.blackdotmap vers get {pixs exch aload pop mmv 1 put} bind forall
 
+    (matrix.layout.fixtures) //codeone.after exec
+
+    (matrix.layout.data) //codeone.before exec
+
     %
     % Place the modules onto a pixel map between alignment patterns
     %
@@ -1208,7 +1343,14 @@ begin
         } if
     } for
 
+    (matrix.layout.data) //codeone.after exec
+
     (matrix.layout) //codeone.after exec
+
+    %
+    % Report the choices in the form of the options that select them
+    %
+    /version vers dup length string copy /report //render exec
 
     <<
     /ren /renmatrix
@@ -1240,7 +1382,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/codeone dup load /uk.co.terryburton.bwipp defineresource pop
+/codeone dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 (setup.define) //codeone.after exec
 end
 /setpacking where {pop setpacking} if

@@ -404,36 +404,31 @@ begin
 ] readonly def
 
 %
-% Function to calculate the product in the field
-%
-/pdf417.rsprod {
-    2 copy 0 ne exch 0 ne and {
-        rslog exch get exch rslog exch get add 928 mod rsalog exch get
-    } { pop pop 0 } ifelse
-} bind def
-
-%
 % Generate Reed-Solomon coefficients for a given k
 %
 /pdf417.gencoeffs {
     /coeffs [ 1 k {0} repeat ] def
     1 1 k {  % i
         coeffs 1 index 2 copy 1 sub get put      % coeffs[i] = coeffs[i-1]
-        rsalog 1 index get                       % ai = rsalog[i]
-        exch 1 sub -1 1 {  % j
+        dup 1 sub -1 1 {  % j
             coeffs exch 2 copy get               % ... coeffs j coeffs[j]
-            3 index                              % ... ai
-            //pdf417.rsprod exec                 % p = coeffs[j] * ai
+            rslog exch get 3 index add 928 mod   % ... (log(coeffs[j]) + i) mod 928
+            rsalog exch get                      % p = coeffs[j] * ai
             coeffs 2 index 1 sub get             % ... coeffs[j-1]
             add 929 mod put                      % coeffs[j] = (p + coeffs[j-1]) mod 929
         } for
-        coeffs 0 2 copy get 3 index
-        //pdf417.rsprod exec put                 % coeffs[0] = coeffs[0] * ai
-        pop  % ai
+        coeffs 0 2 copy get                      % ... coeffs 0 coeffs[0]
+        rslog exch get 3 index add 928 mod       % ... (log(coeffs[0]) + i) mod 928
+        rsalog exch get put                      % coeffs[0] = coeffs[0] * ai
+        pop  % i
     } for
     /coeffs coeffs 0 k getinterval def
     k 1 sub -2 0 { coeffs exch 2 copy get 929 exch sub put } for
-    coeffs
+
+    %
+    % Deliver the coefficients reversed, as rsecprime requires
+    %
+    [ k 1 sub -1 0 { coeffs exch get } for ] readonly
 } bind def
 
 %
@@ -528,6 +523,10 @@ begin
     /raw false def
     /parse false def
     /parsefnc false def
+    /sampos -1 def
+    /samtotal -1 def
+    /samid () def
+    /readerinit false def
     /strictspec false def
     /propspec false def
     /loosespec false def
@@ -539,7 +538,8 @@ begin
     /xmax -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -570,7 +570,7 @@ begin
     } if
 
     eclevel -1 ne eclevel 0 lt eclevel 8 gt or and {
-        /bwipp.pdf417InvalidErrorCorrectionLevel (Valid error correction levels are 0 to 8) //raiseerror exec
+        /bwipp.pdf417invalidErrorCorrectionLevel (Valid error correction levels are 0 to 8) //raiseerror exec
     } if
 
     ccc raw and {
@@ -591,6 +591,32 @@ begin
 
     rowmult 0 le rowmult 50 gt or {
         /bwipp.pdf417badRowMult (The row multiplier must be greater than 0 and at most 50) //raiseerror exec
+    } if
+
+    readerinit ccc and {
+        /bwipp.pdf417readerinitCcc (Reader initialisation is not available with ccc) //raiseerror exec
+    } if
+
+    /structapp sampos -1 ne samtotal -1 ne or samid () ne or def
+    structapp {
+        raw ccc or {
+            /bwipp.pdf417SAMrawOrCcc (Structured Append is not available with raw codewords or ccc) //raiseerror exec
+        } if
+        sampos -1 eq samtotal -1 eq or samid () eq or {
+            /bwipp.pdf417SAMincomplete (Structured Append requires sampos, samtotal and samid) //raiseerror exec
+        } if
+        samtotal 2 lt samtotal 99999 gt or {
+            /bwipp.pdf417BadSAMtotal (The samtotal must be from 2 to 99999) //raiseerror exec
+        } if
+        sampos 1 lt sampos samtotal gt or {
+            /bwipp.pdf417BadSAMpos (The sampos must be from 1 to samtotal) //raiseerror exec
+        } if
+        samid length dup 0 gt exch 3 mod 0 eq and
+        dup { samid { dup 48 lt exch 57 gt or { pop false } if } forall } if
+        dup { 0 3 samid length 1 sub { samid exch 3 getinterval cvi 899 gt { pop false } if } for } if
+        not {
+            /bwipp.pdf417BadSAMid (The samid must be groups of three digits, each from 000 to 899) //raiseerror exec
+        } if
     } if
 
     (input.validate) //pdf417.after exec
@@ -681,6 +707,11 @@ begin
         barcode fncvals //parseinput exec /msg exch def
         /msglen msg length def
 
+        % Absolute capacity is 30x90 numeric at eclevel=0.
+        msglen 2713 gt {
+            /bwipp.pdf417inputTooLong (The input data is too long) //raiseerror exec
+        } if
+
         (input.preprocess) //pdf417.after exec
 
         (input.encoding) //pdf417.before exec
@@ -727,7 +758,10 @@ begin
                 /seqlen seqlen 1 add n add def
             } {  % next
             /t numtext p get def
-            t 5 ge {
+            % Five or more text characters repay latches into Text and back. A shorter run is encoded in Text where
+            % Text needs no latch that Byte would not, and no Byte data follows to need a latch back
+            /tnobyte p t add msglen eq { true } { numdigits p t add get 13 ge } ifelse def
+            t 5 ge state //pdf417.b ne t 0 gt and tnobyte and or {
                 state //pdf417.t ne {
                     //pdf417.tl
                 } if
@@ -770,32 +804,48 @@ begin
             /in exch def
 
             %
-            % Each char adds 1 codeword, latches add up to 2
+            % Codeword sequences are held as persistent chains of segments.
+            % Each chain head is null or a node [parent_node, segment_array];
+            % the final sequence is materialised once by walking the chain.
             %
-            /maxseqlen in length 3 mul 4 add def
-
-            /seq0 [ 4 { maxseqlen array } repeat ] def
-            /seq1 [ 4 { maxseqlen array } repeat ] def
-            /len0 4 array def  len0 0 0 put  len0 1 0 put  len0 2 0 put  len0 3 0 put
-            /len1 4 array def
-
-            /curseq seq0 def  /curseqlen len0 def
-            /nxtseq seq1 def  /nxtseqlen len1 def
+            /curseqhd  [ //pdf417.textsubmodes length { null } repeat ] def
+            /nxtseqhd  [ //pdf417.textsubmodes length { null } repeat ] def
+            /curseqlen [ //pdf417.textsubmodes length { 0    } repeat ] def
+            /nxtseqlen [ //pdf417.textsubmodes length { 0    } repeat ] def
 
             /curlen [ //pdf417.e //pdf417.e //pdf417.e //pdf417.e ] def
             curlen submode 0 put
 
             %
-            % Derive the optimal sequences ending in each submode
+            % Flatten a chain of [parent, segment] cons cells of total length L
+            % into a fresh array. The chain's deepest node holds the prefix, so
+            % we walk head-to-root and write each segment into the tail of the
+            % output, advancing pos backwards.
             %
+            /flatten {  % hd len -> array
+
+                dup array 3 1 roll                           % pos = len; out = array(len)
+
+                {                                            % out hd pos
+                    1 index null eq { exit } if              % done when hd is null
+                    1 index 1 get                            % ... seg = hd[1]
+                    exch 1 index length sub                  % ... pos -= length(seg)
+                    3 index 1 index 3 index putinterval      % out[pos..] = seg
+                    exch pop                                 % drop seg
+                    exch 0 get exch                          % hd = hd[0]
+                } loop
+
+                pop pop                                      % return out
+
+            } def
+
             in {
 
                 /char exch def
 
-                %
-                % Check for optimisations in the current sequences by latching from x to y
-                %
-                {  % loop
+                % Let each state adopt a cheaper chain from another state by
+                % latching, relaxing repeatedly until no improvement remains
+                {
                     /imp false def
                     //pdf417.textsubmodes {
                         /x exch def
@@ -804,67 +854,52 @@ begin
                             /cost curlen x get //pdf417.latlen x get y get add def
                             cost curlen y get lt {
                                 curlen y cost put
-                                % Copy curseq[x] to curseq[y] and append latseq codes
-                                /srclen curseqlen x get def
-                                srclen 0 gt {
-                                    curseq y get 0 curseq x get 0 srclen getinterval putinterval
-                                } if
-                                //pdf417.latseq x get y get {
-                                    curseq y get srclen 3 -1 roll put
-                                    /srclen srclen 1 add def
-                                } forall
-                                curseqlen y srclen put
+                                /latyseg //pdf417.latseq x get y get def
+                                curseqhd y
+                                    latyseg length 0 eq
+                                    { curseqhd x get }
+                                    { [ curseqhd x get latyseg ] }
+                                    ifelse
+                                put
+                                curseqlen y curseqlen x get latyseg length add put
                                 /imp true def
                             } if
                         } forall
                     } forall
-                    imp not {exit} if  % Repeat unless no improvement
+                    imp not {exit} if
                 } loop
 
-                %
-                % Determine optimal next sequences for each valid encoding
-                %
                 /nxtlen [ //pdf417.e //pdf417.e //pdf417.e //pdf417.e ] def
-                nxtseqlen 0 0 put  nxtseqlen 1 0 put  nxtseqlen 2 0 put  nxtseqlen 3 0 put
+                //pdf417.textsubmodes { nxtseqhd exch null put } forall
+                //pdf417.textsubmodes { nxtseqlen exch 0 put } forall
 
                 //pdf417.textsubmodes {
                     /x exch def
 
-                    { % loop for common exit
+                    {  % loop for common exit
 
                         charvals x get char known not {exit} if
 
-                        %
-                        % Extend directly: copy curseq[x] + char to nxtseq[x]
-                        %
+                        % Append the character in state x: nxtseq[x] := curseq[x] + [char]
                         /cost curlen x get 1 add def
                         cost nxtlen x get lt {
                             nxtlen x cost put
-                            /srclen curseqlen x get def
-                            srclen 0 gt {
-                                nxtseq x get 0 curseq x get 0 srclen getinterval putinterval
-                            } if
-                            nxtseq x get srclen char put
-                            nxtseqlen x srclen 1 add put
+                            nxtseqhd x [ curseqhd x get [ char ] ] put
+                            nxtseqlen x curseqlen x get 1 add put
                         } if
 
-                        %
-                        % Optimise for direct shifts from y to x
-                        %
+                        % Append the character by shifting y -> x (y != x; stays in y)
                         //pdf417.textsubmodes {
                             /y exch def
                             x y ne {
                                 /cost curlen y get //pdf417.shftlen y get x get add 1 add def
                                 cost nxtlen y get lt {
                                     nxtlen y cost put
-                                    % Copy curseq[y] + shift + char to nxtseq[y]
-                                    /srclen curseqlen y get def
-                                    srclen 0 gt {
-                                        nxtseq y get 0 curseq y get 0 srclen getinterval putinterval
-                                    } if
-                                    nxtseq y get srclen x //pdf417.a eq {//pdf417.as} {//pdf417.ps} ifelse put
-                                    nxtseq y get srclen 1 add char put
-                                    nxtseqlen y srclen 2 add put
+                                    nxtseqhd y [
+                                        curseqhd y get
+                                        [ x //pdf417.a eq {//pdf417.as} {//pdf417.ps} ifelse  char ]
+                                    ] put
+                                    nxtseqlen y curseqlen y get 2 add put
                                 } if
                             } if
                         } forall
@@ -875,9 +910,8 @@ begin
                 } forall
 
                 /curlen nxtlen def
-                % Swap cur and nxt buffers
-                curseq nxtseq /curseq exch def /nxtseq exch def
-                curseqlen nxtseqlen /curseqlen exch def /nxtseqlen exch def
+                curseqhd  nxtseqhd   /curseqhd exch def   /nxtseqhd exch def
+                curseqlen nxtseqlen  /curseqlen exch def  /nxtseqlen exch def
 
             } forall
 
@@ -885,13 +919,17 @@ begin
             % Select the optimal sequence
             %
             /minseq //pdf417.e def
+            /bestsm -1 def
             //pdf417.textsubmodes {
                 /k exch def
                 curlen k get minseq lt {
                     /minseq curlen k get def
-                    /txtseq curseq k get 0 curseqlen k get getinterval def
+                    /bestsm k def
                 } if
             } forall
+            bestsm -1 ne {
+                /txtseq curseqhd bestsm get curseqlen bestsm get flatten def
+            } if
 
             %
             % Encode the sequence
@@ -1074,7 +1112,24 @@ begin
         (input.encoding) //pdf417.after exec
 
     } if
-    /m datcws length def
+
+    readerinit { /datcws [ 921 datcws aload pop ] def } if  % Reader initialisation is the first codeword
+
+    %
+    % Macro PDF417 Control Block: segment index, file ID, segment count and, in the last segment, the terminator
+    %
+    /sacws [
+        structapp {
+            928
+            sampos 1 sub 100000 add dup 900 idiv exch 900 mod  % Numeric Compaction of five digits
+            0 3 samid length 1 sub { samid exch 3 getinterval cvi } for
+            923 1
+            samtotal 100000 add dup 900 idiv exch 900 mod
+            sampos samtotal eq { 922 } if
+        } if
+    ] def
+
+    /m datcws length sacws length add def
 
     m 926 gt {
       /bwipp.pdf417dataTooLong (The data is too long) //raiseerror exec
@@ -1149,7 +1204,8 @@ begin
     /cws c r mul array def
     cws 0 n put
     cws 1 datcws putinterval
-    cws m 1 add [ n m sub 1 sub {900} repeat ] putinterval
+    cws datcws length 1 add [ n m sub 1 sub {900} repeat ] putinterval
+    cws n sacws length sub sacws putinterval  % The Control Block follows any padding
 
     options /debugcws known
     /uk.co.terryburton.bwipp.global_ctx dup where {exch get /enabledebug known} {pop false} ifelse
@@ -1158,7 +1214,7 @@ begin
     %
     % Derive the error codewords directly into cws[n..n+k)
     %
-    {cws exch get} n coeffs k cws n k getinterval 929 //rsecprime exec
+    {cws exch get} n coeffs cws n k getinterval 929 //rsecprime exec
 
     options /debugecc known
     /uk.co.terryburton.bwipp.global_ctx dup where {exch get /enabledebug known} {pop false} ifelse
@@ -1220,12 +1276,21 @@ begin
 
     (matrix.layout) //pdf417.after exec
 
+    %
+    % Report the choices in the form of the options that select them, except for a composite component
+    %
+    ccc not {
+        /columns c /report //render exec
+        /rows r /report //render exec
+        /eclevel eclevel /report //render exec
+    } if
+
     <<
     /ren /renmatrix
     /pixs pixs
     /pixx rwid
     /pixy r rowmult mul
-    /rowmult [ r { rowmult } repeat ]
+    /rowheights [ r { rowmult } repeat ]
     /height r rowmult mul 72 div
     /width rwid 72 div
     /borderleft 2.0
@@ -1249,7 +1314,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/pdf417 dup load /uk.co.terryburton.bwipp defineresource pop
+/pdf417 dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 (setup.define) //pdf417.after exec
 end
 /setpacking where {pop setpacking} if

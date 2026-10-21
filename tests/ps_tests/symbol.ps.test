@@ -3,7 +3,7 @@
 %
 % vim: set sw=4 sts=4 et:
 %
-% Copyright (c) 2004-2025 Terry Burton
+% Copyright (c) 2004-2026 Terry Burton
 %
 
 /symbol dup /uk.co.terryburton.bwipp findresource cvx def
@@ -11,6 +11,32 @@
 { (fima) (dontdraw) symbol /sbs get
 } [ 2.25 2.25 2.25 11.25 2.25 11.25 2.25 2.25 2.25 ] debugIsEqual
 
+% FIM bars are on a 1/16 inch pitch: FIM B is 101101101
+{ (fimb) (dontdraw) symbol /sbs get
+} [ 2.25 6.75 2.25 2.25 2.25 6.75 2.25 2.25 2.25 6.75 2.25 ] debugIsEqual
+
+
+% Kodak patch codes are on a 0.04 inch grid of narrow (2) and wide (5) elements
+/patch_tmpl {  % name widths
+    { 72 mul 25 div } forall 7 array astore
+    exch { 0 (dontdraw) symbol /sbs get } dup 3 -1 roll 0 exch put
+    exch debugIsEqual
+} def
+(patch1) [ 5 2 5 2 2 2 2 ] patch_tmpl  % Kodak A-61599 page 3 figure, same
+(patch2) [ 5 2 2 2 2 2 5 ] patch_tmpl  % Kodak A-61599 page 2 figure, same (drawing not to scale)
+(patch3) [ 5 2 2 2 5 2 2 ] patch_tmpl  % Kodak A-61599 page 2 figure, same (drawing not to scale)
+(patch4) [ 2 2 5 2 5 2 2 ] patch_tmpl  % Kodak A-61599 page 3 figure, same
+(patch6) [ 2 2 2 2 5 2 5 ] patch_tmpl  % Kodak A-61599 page 3 figure, same
+(patcht) [ 2 2 5 2 2 2 5 ] patch_tmpl  % Kodak A-61599 page 2 figure, same (drawing not to scale)
+
+{ (patch2) (dontdraw) symbol /bhs get
+} [ 2.5 2.5 2.5 2.5 ] debugIsEqual
+
+% The clearance of patch codes
+{ (patch1) (dontdraw) symbol /borderleft get } 18.0 isEqual
+{ (patch1) (dontdraw) symbol /borderright get } 18.0 isEqual
+{ (patch1) (dontdraw) symbol /bordertop get } 18.0 isEqual
+{ (patch1) (dontdraw) symbol /borderbottom get } 18.0 isEqual
 
 %
 % Error tests
@@ -28,3 +54,4 @@
     true isEqual
 } def
 (fima)  (strictspec xdim=0.330)  ok_tmpl
+(patcht) ()                       ok_tmpl

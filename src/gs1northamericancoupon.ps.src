@@ -68,7 +68,7 @@ begin
 
 /gs1northamericancoupon {
 
-    32 dict begin
+    36 dict begin
     {
 
     /dontdraw false def
@@ -95,10 +95,15 @@ begin
     /xmax -1.0 def
     /modunit 1 def
 
-    //gs1northamericancoupon.aliases /apply //processoptions exec /options exch def
+    {//gs1northamericancoupon.aliases /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
+
+    barcode length 300 gt {  % (8110) + value (X..70) at 4:1 ^NNN parse expansion
+        /bwipp.gs1northamericancouponinputTooLong (The input data is too long) //raiseerror exec
+    } if
 
     /_render
         dontdraw /uk.co.terryburton.bwipp.global_ctx dup where {exch get /enabledontdraw known} {pop false} ifelse and
@@ -161,6 +166,7 @@ begin
     } if
 
     /uk.co.terryburton.bwipp._dontdraw true def
+    /uk.co.terryburton.bwipp._nested true def
     barcode options //databarexpandedstacked exec /args exch def
 
     args (opt) options put
@@ -174,7 +180,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/gs1northamericancoupon dup load /uk.co.terryburton.bwipp defineresource pop
+/gs1northamericancoupon dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

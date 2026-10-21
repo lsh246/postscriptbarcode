@@ -3,7 +3,7 @@
 %
 % vim: set sw=4 sts=4 et:
 %
-% Copyright (c) 2004-2024 Terry Burton
+% Copyright (c) 2004-2026 Terry Burton
 %
 
 % ANSI/HIBC 2.6-2016
@@ -24,13 +24,13 @@
 } /bwipp.hibcqrcodeinputTooLong isError
 
 { (,) (dontdraw) hibcqrcode
-} /bwipp.hibcqrcodeBadCharacter isError
+} /bwipp.HIBCbadCharacter isError
 
 { (H123ABC01234567890E) (dontdraw validatecheck) hibcqrcode  % Check digit should be 'D'
-} /bwipp.hibcqrcodeBadCheckDigit isError
+} /bwipp.HIBCbadCheckDigit isError
 
 { (/) (dontdraw validatecheck) hibcqrcode  % Check digit should be '+'
-} /bwipp.hibcqrcodeBadCheckDigit isError
+} /bwipp.HIBCbadCheckDigit isError
 
 
 % Example
@@ -59,3 +59,17 @@
     1 0 0 0 0 0 1 0 0 1 0 0 1 0 1 1 1 1 0 0 1
     1 1 1 1 1 1 1 0 1 1 1 1 0 1 1 0 0 1 1 1 1
 ] debugIsEqual
+
+
+%
+% Check digit: the digit expected in the error
+%
+{ (A999BJC5D6E71Z) (dontdraw validatecheck) hibcqrcode } [/bwipp.HIBCbadCheckDigit (Incorrect HIBC check character provided: expected ".", not "Z")] isErrorInfo
+
+%
+% validatecheck with short inputs raises a BWIPP error or encodes
+%
+
+{ (+) (dontdraw validatecheck dontlint) hibcqrcode pop true } true isEqual
+
+{ (+) (dontdraw validatecheck) hibcqrcode } /bwipp.HIBCbadFlag isError

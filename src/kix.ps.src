@@ -89,7 +89,7 @@ begin
 /kix {
 
 
-    16 dict begin
+    33 dict begin  % 31 entries, sized past a power of two so that a table rounded up to one is not nearly full
     {
 
     /dontdraw false def
@@ -111,7 +111,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -156,7 +157,7 @@ begin
         encstr i 4 mul //kix.encs indx get putinterval
     } for
 
-    /height /resolve_height //render exec dup -1 eq { pop 0.175 } if def
+    /resolve_height //render exec dup -1 eq { pop 0.175 } if /height exch def
 
     /bbs encstr length array def
     /bhs encstr length array def
@@ -207,7 +208,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/kix dup load /uk.co.terryburton.bwipp defineresource pop
+/kix dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

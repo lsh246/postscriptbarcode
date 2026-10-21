@@ -51,7 +51,7 @@ dup /dotcode dup /uk.co.terryburton.bwipp findresource put
 begin
 /gs1dotcode {
 
-    16 dict begin
+    26 dict begin
     {
 
     /dontdraw false def
@@ -68,13 +68,18 @@ begin
     /xmin -1.0 def
     /xmax -1.0 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
 
-    barcode length 4000 gt {
+    barcode length 20000 gt {  % Capacity within implementation limits, entered as ^NNN escapes
         /bwipp.gs1dotcodeinputTooLong (The input data is too long) //raiseerror exec
+    } if
+
+    options /sampos known options /samtotal known or {
+        /bwipp.gs1dotcodeStructuredAppend (GS1 DotCode does not support Structured Append) //raiseerror exec
     } if
 
     /_render
@@ -139,6 +144,7 @@ begin
     options (xmax) xmax put
 
     /uk.co.terryburton.bwipp._dontdraw true def
+    /uk.co.terryburton.bwipp._nested true def
     barcode options //dotcode exec /args exch def
 
     args (opt) options put
@@ -152,7 +158,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/gs1dotcode dup load /uk.co.terryburton.bwipp defineresource pop
+/gs1dotcode dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

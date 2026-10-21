@@ -164,7 +164,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -301,7 +302,7 @@ begin
         check aload pop
     ] def
 
-    /height /resolve_height //render exec dup -1 eq { pop 1.0 } if def
+    /resolve_height //render exec dup -1 eq { pop 1.0 } if /height exch def
 
     %
     % Create the human readable text
@@ -337,7 +338,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/channelcode dup load /uk.co.terryburton.bwipp defineresource pop
+/channelcode dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

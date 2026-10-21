@@ -249,7 +249,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ghostscript \
-            swig python3-dev ruby-dev default-jdk-headless libperl-dev ant
+            swig python3-dev ruby-dev default-jdk-headless libperl-dev ant \
+            luajit
 
       - name: Build PS resources
         run: make -j "$(nproc)"
@@ -266,14 +267,14 @@ jobs:
   docs:
     if: github.repository == 'bwipp/postscriptbarcode'
     runs-on: ubuntu-24.04
-    container: pandoc/latex:2.9
+    container: pandoc/latex:3.10-debian  # glibc base; Alpine musl lacks symbols needed by Node 24
 
     steps:
       - name: Install dependencies
-        run: apk add --no-cache git make
+        run: apt-get update && apt-get install -y git make
 
       - name: Checkout
-        uses: actions/checkout@v4  # v6 requires Node 24 which is incompatible with Alpine musl
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
           submodules: true
@@ -300,6 +301,7 @@ jobs:
           path: |
             wikidocs/__pandoc/scribus/bwipp-symbologies.html
             wikidocs/__pandoc/scribus/bwipp-gs1ai.html
+            wikidocs/__pandoc/scribus/bwipp-hibc.html
             wikidocs/__pandoc/scribus/bwipp-options.html
 
       - name: Store AsciiDoc docs
@@ -379,7 +381,7 @@ jobs:
           git fetch origin gh-pages
           git worktree add gh-pages-wt origin/gh-pages
           mkdir -p gh-pages-wt/scribus gh-pages-wt/adoc
-          cp wikidocs/__pandoc/scribus/bwipp-symbologies.html wikidocs/__pandoc/scribus/bwipp-gs1ai.html wikidocs/__pandoc/scribus/bwipp-options.html gh-pages-wt/scribus/
+          cp wikidocs/__pandoc/scribus/bwipp-symbologies.html wikidocs/__pandoc/scribus/bwipp-gs1ai.html wikidocs/__pandoc/scribus/bwipp-hibc.html wikidocs/__pandoc/scribus/bwipp-options.html gh-pages-wt/scribus/
           cp wikidocs/__pandoc/adoc/bwipp-symbologies.adoc wikidocs/__pandoc/adoc/bwipp-options.adoc gh-pages-wt/adoc/
           printf 'User-agent: *\nDisallow: /scribus/\nDisallow: /adoc/\n' > gh-pages-wt/robots.txt
           cd gh-pages-wt
@@ -397,11 +399,15 @@ jobs:
           mv barcodewriter.pdf postscriptbarcode-manual.pdf
           mv barcodewriter.html postscriptbarcode-manual.html
 
+      - name: Release notes, as in the tag
+        run: make -s --no-print-directory releasenotes > release-notes.md
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
+          body_path: release-notes.md
           draft: false
           prerelease: false
           files: |

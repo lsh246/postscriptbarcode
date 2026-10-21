@@ -52,7 +52,7 @@ dup /renmatrix dup /uk.co.terryburton.bwipp findresource put
 begin
 /databarexpandedcomposite {
 
-    32 dict begin
+    50 dict begin
     {
 
     /dontdraw false def
@@ -72,7 +72,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -107,7 +108,7 @@ begin
     options (xnom) xnom put
     options (xmin) xmin put
     options (xmax) xmax put
-    options (hnom) hnom put
+    options (hnom) hnom dup -1 ne { mag mul } if put  % Magnified, since mag is not passed on
     options (modunit) modunit put
 
     options (lintype) (databarexpanded) put
@@ -127,6 +128,7 @@ begin
     % Generate metrics for the linear part
     %
     /uk.co.terryburton.bwipp._dontdraw true def
+    /uk.co.terryburton.bwipp._nested true def
     linear options //databarexpanded exec
     dup (sbs) get /linsbs exch def
     dup (bhs) get 0 get 72 mul /linheight exch def
@@ -173,7 +175,7 @@ begin
     options (propspec) undef
     comp options //gs1-cc exec /compsym exch def
     /ccpixs compsym /pixs get def
-    /ccrowmult compsym /rowmult get def
+    /ccrowheights compsym /rowheights get def
     /ccpixx compsym /pixx get def
 
     /linpixs [
@@ -183,8 +185,8 @@ begin
         } for
     ] def
 
-    /linheight linheight cvi def
-    /ccrows ccrowmult length def
+    /linheight linheight 1000 mul round 1000 div ceiling cvi def  % At least the height of the linear component
+    /ccrows ccrowheights length def
     /diff linpixs length ccpixx sub def  % Minimum linpixs length is 102, ccpixx is 99
     /ccrpad [ diff 2 sub {0} repeat ] def
     /pixs [
@@ -194,7 +196,7 @@ begin
         } for
         sep aload pop linpixs aload pop
     ] def
-    /rowmult [ ccrowmult aload pop 1 linheight ] def
+    /rowheights [ ccrowheights aload pop 1 linheight ] def
 
     /pixx linpixs length def
 
@@ -206,7 +208,7 @@ begin
     /text1xalign linsym /text1xalign 2 copy known { get } { pop pop (unset) } ifelse def
     /text1yalign linsym /text1yalign 2 copy known { get } { pop pop (unset) } ifelse def
 
-    /pixy 0 rowmult {add} forall def
+    /pixy 0 rowheights {add} forall def
 
     /borderleft
         linsym /borderleft 2 copy known { get } { pop pop 10 } ifelse pixx linpixs length sub 1 add sub
@@ -229,7 +231,7 @@ begin
     /pixs pixs
     /pixx pixx
     /pixy pixy
-    /rowmult rowmult
+    /rowheights rowheights
     /height pixy 72 div
     /width pixx 72 div
     /borderleft borderleft
@@ -256,7 +258,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/databarexpandedcomposite dup load /uk.co.terryburton.bwipp defineresource pop
+/databarexpandedcomposite dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

@@ -12,6 +12,14 @@
 } [ 0.125 0.125 0.125 0.05 0.05 0.05 0.05 0.05 0.05 0.125 0.125 0.05 0.05 0.125 0.05 0.125 0.05 0.05 0.125 0.125 0.05 0.05 0.125 0.05 0.05 0.125 0.125 0.125 0.05 0.05 0.05 0.125 ] debugIsEqual
 
 
+% Figures
+
+% { (305356581) (dontdraw) postnet /bhs get
+% } [ 0.125 0.05 0.05 0.125 0.125 0.05 0.125 0.125 0.05 0.05 0.05 0.125 0.125 0.05 0.05 0.05 0.05 0.05 0.125 0.125 0.05 0.125 0.125 0.05 0.05 0.05 0.05 0.125 0.125 0.05 0.05 0.125 0.125 0.05 0.05 0.05 0.125 0.05 0.05 0.125 0.05 0.05 0.05 0.05 0.125 0.125 0.05 0.125 0.05 0.05 0.125 0.125 ] debugIsEqual
+{ (305356581) (dontdraw) postnet /bhs get  % ETRI ETTrends 14(2) 1999 Figure 7, not same, the figure draws each 5 as 0 although its check digit is that of 30535-6581
+} [ 0.125 0.05 0.05 0.125 0.125 0.05 0.125 0.125 0.05 0.05 0.05 0.05 0.125 0.05 0.125 0.05 0.05 0.05 0.125 0.125 0.05 0.05 0.125 0.05 0.125 0.05 0.05 0.125 0.125 0.05 0.05 0.05 0.125 0.05 0.125 0.05 0.125 0.05 0.05 0.125 0.05 0.05 0.05 0.05 0.125 0.125 0.05 0.125 0.05 0.05 0.125 0.125 ] debugIsEqual
+
+
 %
 % Error tests
 %
@@ -31,3 +39,17 @@
 } def
 (01234)  (includetext propspec)   ok_tmpl
 (01234)  (includetext strictspec xdim=0.330)   ok_tmpl
+
+
+%
+% Check digit: the digit expected in the error
+%
+{ (012345) (dontdraw validatecheck) postnet } [/bwipp.postnetBadCheckDigit (Incorrect USPS POSTNET check digit provided: expected 0, not 5)] isErrorInfo
+
+%
+% validatecheck with short inputs raises a BWIPP error or encodes
+%
+
+{ () (dontdraw validatecheck) postnet } /bwipp.postnetBadLength isError
+{ (0) (dontdraw validatecheck) postnet } /bwipp.postnetBadLength isError
+{ (1) (dontdraw validatecheck) postnet } /bwipp.postnetBadLength isError

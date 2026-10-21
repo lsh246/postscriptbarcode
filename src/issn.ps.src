@@ -67,7 +67,7 @@ begin
 
 /issn {
 
-    32 dict begin
+    38 dict begin
     {
 
     /dontdraw false def
@@ -93,7 +93,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    //issn.aliases /apply //processoptions exec /options exch def
+    {//issn.aliases /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -131,7 +132,7 @@ begin
     % Validate the input
     %
     barcode length 8 ne barcode length 9 ne and {
-        /bwipp.issnBadLength (ISSN must be 8 or 9 characters including dash, in the format XXXX-XXXX) //raiseerror exec
+        /bwipp.issnBadLength (ISSN must be in the form XXXX-XXX or XXXX-XXXX, optionally followed by a space and a two-digit sequence variant, then optionally a space and a two- or five-digit add-on) //raiseerror exec
     } if
     barcode 0 4 getinterval {
         dup 48 lt exch 57 gt or {
@@ -185,9 +186,14 @@ begin
     /checksum checksum 48 add dup 58 eq {pop 88} if def
     barcode length 9 eq {
         barcode 8 get checksum ne {
-            /bwipp.issnBadCheckDigit (Incorrect ISSN check digit provided) //raiseerror exec
+            /bwipp.issnBadCheckDigit
+            [ (Incorrect ISSN check digit provided: expected ) 1 string dup 0 checksum put (, not ) barcode 8 1 getinterval ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            //raiseerror exec
         } if
     } if
+    /short barcode length 8 eq def  % No check digit given
 
     %
     % Build the ISSN display text
@@ -241,7 +247,7 @@ begin
     options (xnom) xnom put
     options (xmin) xmin put
     options (xmax) xmax put
-    options (hnom) hnom put
+    options (hnom) hnom dup -1 ne { mag mul } if put  % Magnified, since mag is not passed on
     options (modunit) modunit put
     includetext {
         options (text2) text2 (unset) eq { issntxt } { text2 } ifelse put
@@ -257,7 +263,9 @@ begin
     } if
 
     /uk.co.terryburton.bwipp._dontdraw true def
+    /uk.co.terryburton.bwipp._nested true def
     barcode options //ean13 exec /args exch def
+    /checkdigit short { 1 string dup 0 checksum put } { null } ifelse /report //render exec  % In place of the EAN-13 digit
 
     args (opt) options put
     args
@@ -270,7 +278,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/issn dup load /uk.co.terryburton.bwipp defineresource pop
+/issn dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

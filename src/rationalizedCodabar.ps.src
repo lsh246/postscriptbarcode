@@ -60,7 +60,7 @@ begin
 
 /rationalizedCodabar {
 
-    32 dict begin
+    37 dict begin
     {
 
     /dontdraw false def
@@ -86,7 +86,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -148,14 +149,20 @@ begin
     /checksum 16 checksum 16 mod sub 16 mod def
     validatecheck {
         barcode barlen 1 sub get barchars checksum get ne {
-            /bwipp.rationalizedCodabarBadCheckDigit (Incorrect Codabar check digit provided) //raiseerror exec
+            /bwipp.rationalizedCodabarBadCheckDigit
+            [ (Incorrect Codabar check digit provided: expected ") barchars checksum 1 getinterval (", not ") barcode barlen 1 sub 1 getinterval (") ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            //raiseerror exec
         } if
         barlen string
         dup 0 barcode 0 barlen 1 sub getinterval putinterval
         dup barlen 1 sub barcode barlen 1 getinterval putinterval
         /barcode exch def
         /includecheck true def
-    } if
+    } {
+        includecheck { /checkdigit barchars checksum 1 getinterval /report //render exec } if
+    } ifelse
 
     /sbs barlen includecheck {1 add} if 8 mul string def
 
@@ -188,7 +195,7 @@ begin
         dup barlen barcode barlen 1 sub 1 getinterval putinterval
     } { barcode } ifelse def
 
-    /height /resolve_height //render exec dup -1 eq { pop 1.0 } if def
+    /resolve_height //render exec dup -1 eq { pop 1.0 } if /height exch def
 
     <<
     /ren /renlinear
@@ -216,7 +223,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/rationalizedCodabar dup load /uk.co.terryburton.bwipp defineresource pop
+/rationalizedCodabar dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

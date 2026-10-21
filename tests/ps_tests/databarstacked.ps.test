@@ -3,7 +3,7 @@
 %
 % vim: set sw=4 sts=4 et:
 %
-% Copyright (c) 2004-2024 Terry Burton
+% Copyright (c) 2004-2026 Terry Burton
 %
 
 % ISO/IEC 24724:2011
@@ -22,7 +22,26 @@
 } def
 
 
-((01)0001234567890)  % ISO/IEC 24724:2011 Figure 5 GS1 DataBar Stacked, same
+% Figures
+
+% ((01)00012345678905)
+% [
+%     0 1 0 1 0 1 0 0 1 0 0 0 0 0 0 0 0 1 0 0 1 1 1 1 1 1 1 0 0 0 0 1 0 1 1 1 0 0 1 0 1 1 0 1 1 1 1 0 1 0
+%     0 1 0 1 0 1 0 0 1 0 0 0 0 0 0 0 0 1 0 0 1 1 1 1 1 1 1 0 0 0 0 1 0 1 1 1 0 0 1 0 1 1 0 1 1 1 1 0 1 0
+%     0 1 0 1 0 1 0 0 1 0 0 0 0 0 0 0 0 1 0 0 1 1 1 1 1 1 1 0 0 0 0 1 0 1 1 1 0 0 1 0 1 1 0 1 1 1 1 0 1 0
+%     0 1 0 1 0 1 0 0 1 0 0 0 0 0 0 0 0 1 0 0 1 1 1 1 1 1 1 0 0 0 0 1 0 1 1 1 0 0 1 0 1 1 0 1 1 1 1 0 1 0
+%     0 1 0 1 0 1 0 0 1 0 0 0 0 0 0 0 0 1 0 0 1 1 1 1 1 1 1 0 0 0 0 1 0 1 1 1 0 0 1 0 1 1 0 1 1 1 1 0 1 0
+%     0 1 0 0 1 0 1 0 1 0 1 0 1 1 1 1 1 0 1 0 0 0 0 0 0 0 1 1 1 0 1 0 1 0 0 0 1 1 0 1 0 0 1 0 0 0 1 0 1 0
+%     1 0 1 1 1 0 0 1 0 1 0 1 1 0 0 0 0 1 0 1 1 1 1 1 1 1 0 0 0 1 1 1 0 0 1 1 0 0 1 1 1 1 0 1 1 1 0 1 0 1
+%     1 0 1 1 1 0 0 1 0 1 0 1 1 0 0 0 0 1 0 1 1 1 1 1 1 1 0 0 0 1 1 1 0 0 1 1 0 0 1 1 1 1 0 1 1 1 0 1 0 1
+%     1 0 1 1 1 0 0 1 0 1 0 1 1 0 0 0 0 1 0 1 1 1 1 1 1 1 0 0 0 1 1 1 0 0 1 1 0 0 1 1 1 1 0 1 1 1 0 1 0 1
+%     1 0 1 1 1 0 0 1 0 1 0 1 1 0 0 0 0 1 0 1 1 1 1 1 1 1 0 0 0 1 1 1 0 0 1 1 0 0 1 1 1 1 0 1 1 1 0 1 0 1
+%     1 0 1 1 1 0 0 1 0 1 0 1 1 0 0 0 0 1 0 1 1 1 1 1 1 1 0 0 0 1 1 1 0 0 1 1 0 0 1 1 1 1 0 1 1 1 0 1 0 1
+%     1 0 1 1 1 0 0 1 0 1 0 1 1 0 0 0 0 1 0 1 1 1 1 1 1 1 0 0 0 1 1 1 0 0 1 1 0 0 1 1 1 1 0 1 1 1 0 1 0 1
+%     1 0 1 1 1 0 0 1 0 1 0 1 1 0 0 0 0 1 0 1 1 1 1 1 1 1 0 0 0 1 1 1 0 0 1 1 0 0 1 1 1 1 0 1 1 1 0 1 0 1
+% ]
+% eq_tmpl
+((01)0001234567890)  % ISO/IEC 24724:2011 Figure 5 GS1 DataBar Stacked, same; GS1 General Specifications 9.0 Figure 5.6.1.2.3-1, not same, figure separator row lacks the light first and last four modules (ISO/IEC 24724:2011 5.3.2.1); GS1 General Specifications 26.0 Figure 5-42, same
 [
     0 1 0 1 0 1 0 0 1 0 0 0 0 0 0 0 0 1 0 0 1 1 1 1 1 1 1 0 0 0 0 1 0 1 1 1 0 0 1 0 1 1 0 1 1 1 1 0 1 0
     0 1 0 1 0 1 0 0 1 0 0 0 0 0 0 0 0 1 0 0 1 1 1 1 1 1 1 0 0 0 0 1 0 1 1 1 0 0 1 0 1 1 0 1 1 1 1 0 1 0
@@ -52,3 +71,11 @@
 
 % propspec smoke test
 { 0 0 moveto (\(01\)09521234543213) (propspec) databarstacked true } true isEqual
+
+
+%
+% Check digit: the digit expected in the error, and the digit added to a short input
+%
+{ (\(01\)09520123456780) (dontdraw) databarstacked } [/bwipp.databarstackedBadCheckDigit (Incorrect GS1 DataBar Stacked check digit provided: expected 8, not 0)] isErrorInfo
+{ 10 dict begin /uk.co.terryburton.bwipp.report 1 dict def (\(01\)0952012345678) (dontdraw) databarstacked pop uk.co.terryburton.bwipp.report /checkdigit get end } (8) isEqual
+{ 10 dict begin /uk.co.terryburton.bwipp.report 1 dict def (\(01\)09520123456788) (dontdraw) databarstacked pop uk.co.terryburton.bwipp.report /checkdigit known end } false isEqual

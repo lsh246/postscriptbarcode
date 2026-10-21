@@ -104,7 +104,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -153,9 +154,15 @@ begin
     /checksum 10 checksum 10 mod sub 10 mod def
     barcode length 18 eq {
         barcode 17 get checksum 48 add ne {
-            /bwipp.databaromniBadCheckDigit (Incorrect GS1 DataBar Omnidirectional check digit provided) //raiseerror exec
+            /bwipp.databaromniBadCheckDigit
+            [ (Incorrect GS1 DataBar Omnidirectional check digit provided: expected ) checksum 20 string cvs (, not ) barcode 17 1 getinterval ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            //raiseerror exec
         } if
-    } if
+    } {
+        /checkdigit 1 string dup 0 checksum 48 add put /report //render exec  % Added to a short input
+    } ifelse
     18 string
     dup 0 barcode putinterval
     dup 17 checksum 48 add put
@@ -380,7 +387,7 @@ begin
             1 1                            % right guard (space + bar)
         ] def
 
-        /height /resolve_height //render exec dup -1 eq { pop 33.0 72 div } if def
+        /resolve_height //render exec dup -1 eq { pop 33.0 72 div } if /height exch def
 
         <<
         /ren /renlinear
@@ -452,7 +459,7 @@ begin
                 sep aload pop
                 bot aload pop
             ] def
-            /rowmult [5 1 7] def
+            /rowheights [5 1 7] def
             /pixy 13 def
         } if
 
@@ -504,7 +511,7 @@ begin
                 sep3 aload pop
                 bot aload pop
             ] def
-            /rowmult [barxmult 1 1 1 barxmult] def
+            /rowheights [barxmult 1 1 1 barxmult] def
             /pixy barxmult 2 mul 3 add def
         } if
 
@@ -513,7 +520,7 @@ begin
         /pixs pixs
         /pixx 50
         /pixy pixy
-        /rowmult rowmult
+        /rowheights rowheights
         /height pixy 72 div
         /width 50 72 div
         /borderleft 0.0
@@ -539,7 +546,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/databaromni dup load /uk.co.terryburton.bwipp defineresource pop
+/databaromni dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

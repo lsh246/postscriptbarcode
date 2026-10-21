@@ -98,7 +98,7 @@ begin
 
 /isbn {
 
-    32 dict begin
+    41 dict begin
     {
 
     /dontdraw false def
@@ -134,7 +134,8 @@ begin
     /stripxpos 60 def
     /stripypos 29 def
 
-    //isbn.aliases /apply //processoptions exec /options exch def
+    {//isbn.aliases /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -235,6 +236,7 @@ begin
     } ifelse
 
     /isbntxt barcode def
+    /short isbntxt length dup 11 eq exch 15 eq or def  % No check digit given
 
     %
     % Read the digits from isbntxt and validate checksum for ISBN-10
@@ -259,7 +261,11 @@ begin
         /isbn isbn 0 9 getinterval def
         isbntxt length 13 eq {
             isbntxt 12 get checksum ne {
-                /bwipp.isbn10badCheckDigit (Incorrect ISBN-10 check digit provided) //raiseerror exec
+                /bwipp.isbn10badCheckDigit
+                [ (Incorrect ISBN-10 check digit provided: expected ) 1 string dup 0 checksum put (, not ) isbntxt 12 1 getinterval ]
+                dup 0 exch {length add} forall string
+                exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+                //raiseerror exec
             } if
         } if
     } if
@@ -300,7 +306,11 @@ begin
         /isbn isbn 0 12 getinterval def
         isbntxt length 17 eq {
             isbntxt 16 get checksum ne {
-                /bwipp.isbn13badCheckDigit (Incorrect ISBN-13 check digit provided) //raiseerror exec
+                /bwipp.isbn13badCheckDigit
+                [ (Incorrect ISBN-13 check digit provided: expected ) 1 string dup 0 checksum put (, not ) isbntxt 16 1 getinterval ]
+                dup 0 exch {length add} forall string
+                exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+                //raiseerror exec
             } if
         } if
 
@@ -379,7 +389,7 @@ begin
     options (xnom) xnom put
     options (xmin) xmin put
     options (xmax) xmax put
-    options (hnom) hnom put
+    options (hnom) hnom dup -1 ne { mag mul } if put  % Magnified, since mag is not passed on
     options (modunit) modunit put
     includetext {
         dualnumber isbn10label () ne and {
@@ -427,7 +437,9 @@ begin
     } if
 
     /uk.co.terryburton.bwipp._dontdraw true def
+    /uk.co.terryburton.bwipp._nested true def
     barcode options //ean13 exec /args exch def
+    /checkdigit short { 1 string dup 0 checksum put } { null } ifelse /report //render exec  % In place of the EAN-13 digit
 
     args (opt) options put
     args
@@ -458,7 +470,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/isbn dup load /uk.co.terryburton.bwipp defineresource pop
+/isbn dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

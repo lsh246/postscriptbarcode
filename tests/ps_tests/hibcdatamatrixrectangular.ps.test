@@ -3,7 +3,7 @@
 %
 % vim: set sw=4 sts=4 et:
 %
-% Copyright (c) 2004-2024 Terry Burton
+% Copyright (c) 2004-2026 Terry Burton
 %
 
 % ANSI/HIBC 2.6-2016
@@ -24,13 +24,13 @@
 } /bwipp.hibcdatamatrixrectangularinputTooLong isError
 
 { (,) (dontdraw) hibcdatamatrixrectangular
-} /bwipp.hibcdatamatrixrectangularBadCharacter isError
+} /bwipp.HIBCbadCharacter isError
 
 { (A123BJC5D6E71H) (dontdraw validatecheck) hibcdatamatrixrectangular  % Check digit should be 'G'
-} /bwipp.hibcdatamatrixrectangularBadCheckDigit isError
+} /bwipp.HIBCbadCheckDigit isError
 
 { (/) (dontdraw validatecheck) hibcdatamatrixrectangular  % Check digit should be '+'
-} /bwipp.hibcdatamatrixrectangularBadCheckDigit isError
+} /bwipp.HIBCbadCheckDigit isError
 
 
 % Example
@@ -50,3 +50,17 @@
     1 0 1 1 0 1 1 0 0 1 1 0 0 1 0 0 1 0 0 1 0 1 1 1 0 0
     1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
 ] debugIsEqual
+
+
+%
+% Check digit: the digit expected in the error
+%
+{ (A999BJC5D6E71Z) (dontdraw validatecheck) hibcdatamatrixrectangular } [/bwipp.HIBCbadCheckDigit (Incorrect HIBC check character provided: expected ".", not "Z")] isErrorInfo
+
+%
+% validatecheck with short inputs raises a BWIPP error or encodes
+%
+
+{ (+) (dontdraw validatecheck dontlint) hibcdatamatrixrectangular pop true } true isEqual
+
+{ (+) (dontdraw validatecheck) hibcdatamatrixrectangular } /bwipp.HIBCbadFlag isError

@@ -35,9 +35,9 @@
 %
 
 %
-% Figure 3
+% Figure 3, same with explicit mask 100 (automatic mask 001)
 %
-(https://zappar.com) (category=2842 version=2 eclevel=M fixedeclevel dontdraw)
+(https://zappar.com) (category=2842 version=2 eclevel=M fixedeclevel mask=5 dontdraw)
 [
     0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 0 0
     0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 0 0
@@ -227,6 +227,9 @@
 %
 % Matrix size for each accepted hostratio across QR versions.
 %
+% Sizes are kept within the PLRM minimum implementation limit of 65535
+% array elements (size 255) so that these succeed on any interpreter.
+%
 (HI) (category=2842 version=1  dontdraw)               35 sz_tmpl
 (HI) (category=2842 version=3  dontdraw)               37 sz_tmpl
 (HI) (category=2842 version=10 dontdraw)               65 sz_tmpl
@@ -234,7 +237,7 @@
 
 (HI) (category=2842 version=1  hostratio=2.5 dontdraw) 175 sz_tmpl
 (HI) (category=2842 version=3  hostratio=2.5 dontdraw) 175 sz_tmpl
-(HI) (category=2842 version=10 hostratio=2.5 dontdraw) 268 sz_tmpl
+(HI) (category=2842 version=5  hostratio=2.5 dontdraw) 188 sz_tmpl
 
 (HI) (category=2842 version=1  hostratio=3 dontdraw)   105 sz_tmpl
 (HI) (category=2842 version=3  hostratio=3 dontdraw)   105 sz_tmpl

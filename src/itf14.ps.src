@@ -50,7 +50,7 @@ dup /interleaved2of5 dup /uk.co.terryburton.bwipp findresource put
 begin
 /itf14 {
 
-    32 dict begin
+    36 dict begin
     {
 
     /dontdraw false def
@@ -80,7 +80,8 @@ begin
     /bordertop -0.2 def     % Ensure border/bearer touches bars with default inkspread
     /borderbottom -0.2 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -122,9 +123,14 @@ begin
     /checksum 10 checksum 10 mod sub 10 mod def
     barcode length 14 eq {
         barcode 13 get checksum 48 add ne {
-            /bwipp.itf14badCheckDigit (Incorrect ITF-14 check digit provided) //raiseerror exec
+            /bwipp.itf14badCheckDigit
+            [ (Incorrect ITF-14 check digit provided: expected ) checksum 20 string cvs (, not ) barcode 13 1 getinterval ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            //raiseerror exec
         } if
     } {
+        /checkdigit 1 string dup 0 checksum 48 add put /report //render exec  % Added to a short input
         14 string
         dup 0 barcode putinterval
         dup 13 checksum 48 add put
@@ -163,10 +169,13 @@ begin
     options (xnom) xnom put
     options (xmin) xmin put
     options (xmax) xmax put
-    options (hnom) hnom put
+    options (hnom) hnom dup -1 ne { mag mul } if put  % Magnified, since mag is not passed on
     options (modunit) modunit put
+    options (includecheck) false put  % The check digit is already in the data
+    options (validatecheck) false put
 
     /uk.co.terryburton.bwipp._dontdraw true def
+    /uk.co.terryburton.bwipp._nested true def
     barcode options //interleaved2of5 exec /args exch def
 
     args (txt) [ [text text1xoffset text1yoffset text1font text1size] ] put
@@ -182,7 +191,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/itf14 dup load /uk.co.terryburton.bwipp defineresource pop
+/itf14 dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

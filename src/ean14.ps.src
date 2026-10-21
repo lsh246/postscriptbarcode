@@ -41,15 +41,16 @@
 currentglobal
 true setglobal
 /setpacking where {pop currentpacking true setpacking} if
-4 dict
+5 dict
 dup /raiseerror dup /uk.co.terryburton.bwipp findresource put
 dup /processoptions dup /uk.co.terryburton.bwipp findresource put
+dup /render dup /uk.co.terryburton.bwipp findresource put
 dup /renlinear dup /uk.co.terryburton.bwipp findresource put
 dup /code128 dup /uk.co.terryburton.bwipp findresource put
 begin
 /ean14 {
 
-    16 dict begin
+    32 dict begin
     {
 
     /dontdraw false def
@@ -59,8 +60,23 @@ begin
     /text1xoffset 0.0 def
     /text1yoffset -7.0 def
     /height -1.0 def
+    /width 0 def
+    /propspec false def
+    /loosespec false def
+    /strictspec false def
+    /mag 1.0 def
+    /xdim -1.0 def
+    /ast (default) def
+    /xnom -1.0 def
+    /xmin -1.0 def
+    /xmax -1.0 def
+    /hnom -1.0 def
+    /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
+    /global_encoder_defaults //render exec
+
     /barcode exch def
 
     /_render
@@ -103,9 +119,14 @@ begin
     /checksum 10 checksum 10 mod sub 10 mod def
     barcode length 18 eq {
         barcode 17 get checksum 48 add ne {
-            /bwipp.ean14badCheckDigit (Incorrect EAN-14 check digit provided) //raiseerror exec
+            /bwipp.ean14badCheckDigit
+            [ (Incorrect EAN-14 check digit provided: expected ) checksum 20 string cvs (, not ) barcode 17 1 getinterval ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            //raiseerror exec
         } if
     } {
+        /checkdigit 1 string dup 0 checksum 48 add put /report //render exec  % Added to a short input
         18 string
         dup 0 barcode putinterval
         dup 17 checksum 48 add put
@@ -126,11 +147,30 @@ begin
     barcode 7 gtin putinterval
 
     %
+    % Apply AST spec overrides and resolve physical specification
+    %
+    /ean14 ast /apply_ast //render exec not { //raiseerror exec } if
+    /resolve_strictspec //render exec
+
+    %
     % Get the result of encoding with code128
     %
+    options (height) height put
     options (parsefnc) true put
+    options (propspec) propspec put
+    options (strictspec) strictspec put
+    options (loosespec) loosespec put
+    options (xdim) xdim put
+    options (ast) undef
+    options (mag) undef
+    options (xnom) xnom put
+    options (xmin) xmin put
+    options (xmax) xmax put
+    options (hnom) hnom dup -1 ne { mag mul } if put  % Magnified, since mag is not passed on
+    options (modunit) modunit put
 
     /uk.co.terryburton.bwipp._dontdraw true def
+    /uk.co.terryburton.bwipp._nested true def
     barcode options //code128 exec /args exch def
 
     args (txt) [ [text text1xoffset text1yoffset text1font text1size] ] put
@@ -146,7 +186,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/ean14 dup load /uk.co.terryburton.bwipp defineresource pop
+/ean14 dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

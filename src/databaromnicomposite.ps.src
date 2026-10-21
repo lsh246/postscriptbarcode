@@ -57,7 +57,7 @@ begin
 
 /databaromnicomposite {
 
-    32 dict begin
+    48 dict begin
     {
 
     /dontdraw false def
@@ -77,7 +77,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -112,7 +113,7 @@ begin
     options (xnom) xnom put
     options (xmin) xmin put
     options (xmax) xmax put
-    options (hnom) hnom put
+    options (hnom) hnom dup -1 ne { mag mul } if put  % Magnified, since mag is not passed on
     options (modunit) modunit put
 
     options (lintype) (databaromni) put
@@ -132,6 +133,7 @@ begin
     % Generate metrics for the linear part
     %
     /uk.co.terryburton.bwipp._dontdraw true def
+    /uk.co.terryburton.bwipp._nested true def
     linear options //databaromni exec
     dup (sbs) get /linsbs exch def
     dup (bhs) get 0 get 72 mul /linheight exch def
@@ -179,7 +181,7 @@ begin
     options (propspec) undef
     comp options //gs1-cc exec /compsym exch def
     /ccpixs compsym /pixs get def
-    /ccrowmult compsym /rowmult get def
+    /ccrowheights compsym /rowheights get def
     /ccpixx compsym /pixx get def
 
     /linpixs [
@@ -189,8 +191,8 @@ begin
         } for
     ] def
 
-    /linheight linheight cvi def
-    /ccrows ccrowmult length def
+    /linheight linheight 1000 mul round 1000 div ceiling cvi def  % At least the height of the linear component
+    /ccrows ccrowheights length def
     % ccpixx is 99 for both 4-col CC-A and 4-col CC-B; linpixs length is 96
     /pixs [
         0 ccpixx ccpixs length 1 sub {  % Right pad composite with 1 space
@@ -199,7 +201,7 @@ begin
         } for
         0 0 0 0 sep aload pop 0 0 0 0 linpixs aload pop  % Left pad with 4 spaces
     ] def
-    /rowmult [ ccrowmult aload pop 1 linheight ] def
+    /rowheights [ ccrowheights aload pop 1 linheight ] def
     /pixx ccpixx 1 add def  % 100
 
     /txt [
@@ -210,7 +212,7 @@ begin
     /text1xalign linsym /text1xalign 2 copy known { get } { pop pop (unset) } ifelse def
     /text1yalign linsym /text1yalign 2 copy known { get } { pop pop (unset) } ifelse def
 
-    /pixy 0 rowmult {add} forall def
+    /pixy 0 rowheights {add} forall def
 
     /borderleft
         linsym /borderleft 2 copy known { get } { pop pop 10 } ifelse pixx linpixs length sub 1 add sub
@@ -228,12 +230,25 @@ begin
     % Height is already applied to the linear bars via bhs; don't let renmatrix rescale
     options /height undef
 
+
+    %
+    % Centre the text of the linear component, since the renderer centres aligned text across
+    % the whole symbol
+    %
+    options (textxoffset) known {
+        options (text1xoffset) known not { options (text1xoffset) options (textxoffset) get put } if
+        options (textxoffset) undef
+    } if
+    options (text1xoffset) 2 copy known { get } { pop pop 0.0 } ifelse
+    dup type /stringtype eq { dup {cvr} stopped { pop false } { exch pop true } ifelse } { true } ifelse
+    { pixx linpixs length sub 2 div add options (text1xoffset) 3 -1 roll put } { pop } ifelse
+
     <<
     /ren /renmatrix
     /pixs pixs
     /pixx pixx
     /pixy pixy
-    /rowmult rowmult
+    /rowheights rowheights
     /height pixy 72 div
     /width pixx 72 div
     /borderleft borderleft
@@ -260,7 +275,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/databaromnicomposite dup load /uk.co.terryburton.bwipp defineresource pop
+/databaromnicomposite dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

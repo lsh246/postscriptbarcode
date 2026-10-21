@@ -70,18 +70,23 @@ begin
 
 /code93ext {
 
-    16 dict begin
+    18 dict begin
     {
 
     /dontdraw false def
     /includetext false def
     /parse false def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /barcode exch def
 
     barcode length 500 gt {
         /bwipp.code93extinputTooLong (The input data is too long) //raiseerror exec
+    } if
+
+    options /validatecheck 2 copy known { get } { pop pop false } ifelse {
+        /bwipp.code93extValidateCheck (Code 93 Extended cannot validate check characters, which need not be ASCII characters) //raiseerror exec
     } if
 
     /_render
@@ -149,7 +154,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/code93ext dup load /uk.co.terryburton.bwipp defineresource pop
+/code93ext dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

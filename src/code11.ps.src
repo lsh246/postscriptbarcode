@@ -85,12 +85,13 @@ begin
 
 /code11 {
 
-    32 dict begin
+    37 dict begin
     {
 
     /dontdraw false def
     /includecheck false def
     /validatecheck false def
+    /numcheckdigits 2 def
     /includetext false def
     /includecheckintext false def
     /text1font /Courier def
@@ -110,7 +111,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -145,15 +147,24 @@ begin
     /code11 ast /apply_ast //render exec not { //raiseerror exec } if
     /resolve_strictspec //render exec
 
-    /barlen barcode length def
-    validatecheck {
-        barlen 11 eq {
-            /bwipp.code11badLength (Code 11 cannot be 11 characters using check digits) //raiseerror exec
-        } if
-        /barlen barlen barlen 10 le {1} {2} ifelse sub def
+    numcheckdigits 1 ne numcheckdigits 2 ne and {
+        /bwipp.code11badNumCheckDigits (The number of check digits must be 1 or 2) //raiseerror exec
     } if
 
-    /numchecks includecheck validatecheck or {barlen 10 ge {2} {1} ifelse} {0} ifelse def
+    /barlen barcode length def
+    validatecheck {
+        barlen numcheckdigits lt {
+            /bwipp.code11badLength (The data is shorter than its check digits) //raiseerror exec
+        } if
+        /barlen barlen numcheckdigits sub def
+    } if
+
+    % Code 11 is designed to use two check digits; some scanners accept one for up to 10 characters
+    includecheck validatecheck or numcheckdigits 1 eq and barlen 10 gt and {
+        /bwipp.code11oneCheckDigitTooLong (One check digit is only for data of up to 10 characters) //raiseerror exec
+    } if
+
+    /numchecks includecheck validatecheck or {numcheckdigits} {0} ifelse def
     /checksum1 0 def /checksum2 0 def
     0 1 barlen 1 sub {
         /i exch def
@@ -166,17 +177,32 @@ begin
     validatecheck {
         numchecks 1 eq {
             barcode barlen get //code11.barchars checksum1 get ne {
-                /bwipp.code11badCheckDigit (Incorrect Code 11 check digit provided) //raiseerror exec
+                /bwipp.code11badCheckDigit
+                [ (Incorrect Code 11 check digit provided: expected ) //code11.barchars checksum1 1 getinterval (, not ) barcode barlen 1 getinterval ]
+                dup 0 exch {length add} forall string
+                exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+                //raiseerror exec
             } if
         } {
             barcode barlen get //code11.barchars checksum1 get ne
             barcode barlen 1 add get //code11.barchars checksum2 get ne or {
-                /bwipp.code11badCheckDigits (Incorrect Code 11 check digits provided) //raiseerror exec
+                /bwipp.code11badCheckDigits
+                [ (Incorrect Code 11 check digits provided: expected ) //code11.barchars checksum1 1 getinterval //code11.barchars checksum2 1 getinterval (, not ) barcode barlen 2 getinterval ]
+                dup 0 exch {length add} forall string
+                exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+                //raiseerror exec
             } if
         } ifelse
         /barcode barcode 0 barlen getinterval def
         /includecheck true def
-    } if
+    } {
+        includecheck {
+            /checkdigit numchecks string
+            dup 0 //code11.barchars checksum1 get put
+            numchecks 2 eq { dup 1 //code11.barchars checksum2 get put } if
+            /report //render exec
+        } if
+    } ifelse
 
     /sbs barlen numchecks add 6 mul 12 add string def
 
@@ -196,7 +222,7 @@ begin
     % Put the checksum and end characters
     %
     includecheck {
-        barlen 10 ge {
+        numchecks 2 eq {
             sbs barlen 6 mul 6 add //code11.encs checksum1 get putinterval
             sbs barlen 6 mul 12 add //code11.encs checksum2 get putinterval
             sbs barlen 6 mul 18 add //code11.encs 11 get putinterval
@@ -209,7 +235,7 @@ begin
     } ifelse
 
     /text includecheck includecheckintext and {
-        barlen 10 ge {
+        numchecks 2 eq {
             barlen 2 add string dup 0 barcode putinterval
             dup barlen //code11.barchars checksum1 1 getinterval putinterval
             dup barlen 1 add //code11.barchars checksum2 1 getinterval putinterval
@@ -221,7 +247,7 @@ begin
 
     /sbs [sbs {48 sub} forall] def
 
-    /height /resolve_height //render exec dup -1 eq { pop 1.0 } if def
+    /resolve_height //render exec dup -1 eq { pop 1.0 } if /height exch def
 
     <<
     /ren /renlinear
@@ -249,7 +275,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/code11 dup load /uk.co.terryburton.bwipp defineresource pop
+/code11 dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

@@ -259,10 +259,10 @@ mdata 0 65 put mdata 1 66 put mdata 2 67 put mdata 3 68 put mdata 4 69 put
 % Single byte
 %
 
-{  % Single 'A' byte
+{  % Single 'A'
     (A) (debugcws) micropdf417
-} [901         % byte latch
-  65           % 'A'
+} [900         % text latch, which costs no more than the byte latch that the symbol would begin with
+  29           % 'A' and pad
   900 900      % PAD PAD
 ] debugIsEqual
 
@@ -471,11 +471,14 @@ mdata 0 65 put mdata 1 66 put mdata 2 67 put mdata 3 68 put mdata 4 69 put
 % Error tests
 %
 
-% Input too long
+% Input too long (raw input guard, before parseinput)
 5001 string (dontdraw) /bwipp.micropdf417inputTooLong er_tmpl
 
+% Input too long (post-parse guard: any input larger than the absolute symbol capacity)
+{ 367 string 0 1 366 { 1 index exch 49 put } for (dontdraw) micropdf417 } /bwipp.micropdf417inputTooLong isError
+
 % Long text input must not crash the text submode optimizer
-/s 5000 string def 0 1 4999 { s exch 65 put } for
+/s 300 string def 0 1 299 { s exch 65 put } for
 s (dontdraw) /bwipp.micropdf417noValidSymbol er_tmpl
 
 % Empty data
@@ -506,8 +509,8 @@ s (dontdraw) /bwipp.micropdf417noValidSymbol er_tmpl
 (^929) (raw dontdraw) /bwipp.micropdf417badRawCodeword er_tmpl
 (^999) (raw dontdraw) /bwipp.micropdf417badRawCodeword er_tmpl
 
-% Data too long
-{ 400 string 0 1 399 { 1 index exch 65 put } for (dontdraw) micropdf417 } /bwipp.micropdf417noValidSymbol isError
+% Data within absolute bound but exceeding the chosen mode's capacity
+{ 260 string 0 1 259 { 1 index exch 65 put } for (dontdraw) micropdf417 } /bwipp.micropdf417noValidSymbol isError
 
 % Option edges: version
 (TEST) (version=-1 dontdraw) /bwipp.micropdf417badVersionFormat er_tmpl
@@ -535,7 +538,7 @@ s (dontdraw) /bwipp.micropdf417noValidSymbol er_tmpl
 { (^12) (parse dontdraw) micropdf417 pop true } true isEqual
 
 % parsefnc edge cases
-(^FNC1) (parsefnc dontdraw) /bwipp.unknownFNC er_tmpl
+(^FNC1) (parsefnc dontdraw) /bwipp.micropdf417FNC1withoutFNC1second er_tmpl
 (^FNC2) (parsefnc dontdraw) /bwipp.unknownFNC er_tmpl
 (^FNC3) (parsefnc dontdraw) /bwipp.unknownFNC er_tmpl
 (^FNC4) (parsefnc dontdraw) /bwipp.unknownFNC er_tmpl
@@ -548,3 +551,66 @@ s (dontdraw) /bwipp.micropdf417noValidSymbol er_tmpl
 
 % strictspec smoke test
 { 0 0 moveto (MicroPDF417) (strictspec xdim=0.330) micropdf417 true } true isEqual
+
+%
+% Structured Append, as Macro PDF417 (ISO/IEC 24728 Annex H)
+%
+{
+    (ABCDEFGHIJ) (sampos=2 samtotal=3 samid=001 debugcws) micropdf417  % Control Block follows the padding
+} [900 1 63 125 187 249 900 900 928 111 101 1 923 1 111 103] debugIsEqual
+
+(ABC) (samtotal=2 samid=001 dontdraw) /bwipp.micropdf417SAMincomplete er_tmpl
+(ABC) (sampos=1 samid=001 dontdraw) /bwipp.micropdf417SAMincomplete er_tmpl
+(ABC) (sampos=1 samtotal=2 dontdraw) /bwipp.micropdf417SAMincomplete er_tmpl
+(ABC) (sampos=1 samtotal=1 samid=001 dontdraw) /bwipp.micropdf417BadSAMtotal er_tmpl
+(ABC) (sampos=1 samtotal=100000 samid=001 dontdraw) /bwipp.micropdf417BadSAMtotal er_tmpl
+(ABC) (sampos=0 samtotal=2 samid=001 dontdraw) /bwipp.micropdf417BadSAMpos er_tmpl
+(ABC) (sampos=3 samtotal=2 samid=001 dontdraw) /bwipp.micropdf417BadSAMpos er_tmpl
+(ABC) (sampos=1 samtotal=2 samid=900 dontdraw) /bwipp.micropdf417BadSAMid er_tmpl
+(ABC) (sampos=1 samtotal=2 samid=0010 dontdraw) /bwipp.micropdf417BadSAMid er_tmpl
+(^065) (raw sampos=1 samtotal=2 samid=001 dontdraw) /bwipp.micropdf417SAMrawOrCc er_tmpl
+(ABC) (cca sampos=1 samtotal=2 samid=001 dontdraw) /bwipp.micropdf417SAMrawOrCc er_tmpl
+(ABC) (ccb sampos=1 samtotal=2 samid=001 dontdraw) /bwipp.micropdf417SAMrawOrCc er_tmpl
+
+% Macro 05/06 is not used with Structured Append, so the header and trailer are encoded as data
+{
+    ([\)>^03005^029214^030^004) (parse sampos=1 samtotal=2 samid=001 debugcws) micropdf417
+} [924 152 693 366 547 265 48 834 771 621 544 900 928 111 100 1 923 1 111 102] debugIsEqual
+
+%
+% Reader initialisation (ISO/IEC 24728 5.4.1.4)
+%
+{
+    (ABC) (readerinit debugcws) micropdf417  % First codeword
+} [921 900 1 89] debugIsEqual
+{
+    (ABC) (readerinit sampos=1 samtotal=2 samid=017053 debugcws) micropdf417  % In every symbol of a Structured Append sequence
+} [921 900 1 89 900 900 900 928 111 100 17 53 923 1 111 102] debugIsEqual
+
+% Macro 05/06 is not used with reader initialisation, which takes the first codeword
+{
+    ([\)>^03005^029214^030^004) (parse readerinit debugcws) micropdf417
+} [921 924 152 693 366 547 265 48 834 771 621 544] debugIsEqual
+
+% Reader initialisation precedes raw codewords, which readers dictate for programming
+{ (^065^066) (raw readerinit dontdraw) micropdf417 /pixs get } (^921^065^066) (raw dontdraw) micropdf417 /pixs get isEqual
+(ABC) (cca readerinit dontdraw) /bwipp.micropdf417readerinitCc er_tmpl
+(ABC) (ccb readerinit dontdraw) /bwipp.micropdf417readerinitCc er_tmpl
+
+% FNC1 in second position: Code 128 emulation codeword 908 implies a latch to Text Mixed, 909 to Numeric
+{ (^FNC@TABCDEF) (parsefnc debugcws) micropdf417 } [908 859 1 63 125 900 900] debugIsEqual
+{ (^FNC@99ABCDEF) (parsefnc debugcws) micropdf417 } [908 279 840 32 94 179 900] debugIsEqual
+{ (^FNC@991234567890123456) (parsefnc debugcws) micropdf417 } [909 3 672 155 812 545 748 256 900 900] debugIsEqual
+{ (^FNC@TAB) (parsefnc debugcws) micropdf417 } [908 901 84 65 66 900 900] debugIsEqual
+
+% A further FNC1 is a field separator, 903, which implies a latch to Text Alpha
+{ (^FNC@TABCDE^FNC1FGHIJ) (parsefnc debugcws) micropdf417 } [908 859 1 63 149 903 156 218 299 900] debugIsEqual
+{ (^FNC@TABCDE^FNC11234567890123456) (parsefnc debugcws) micropdf417 } [908 859 1 63 149 903 902 19 23 229 801 348 256 900 900 900] debugIsEqual
+{ (^FNC@TABC) (parsefnc sampos=1 samtotal=2 samid=017053 debugcws) micropdf417 } [908 901 84 65 66 67 900 928 111 100 17 53 923 1 111 102] debugIsEqual
+
+{ (A^FNC@T) (parsefnc dontdraw) micropdf417 } /bwipp.micropdf417FNC1secondNotFirst isError
+{ (AB^FNC1C) (parsefnc dontdraw) micropdf417 } /bwipp.micropdf417FNC1withoutFNC1second isError
+{ (^FNC@T^ECI000026A) (parsefnc dontdraw) micropdf417 } /bwipp.micropdf417ECIwithFNC1 isError
+{ (^FNC@TABC) (parsefnc readerinit dontdraw) micropdf417 } /bwipp.micropdf417readerinitFNC1second isError
+{ (^FNC@TABC) (parsefnc sampos=2 samtotal=2 samid=017053 dontdraw) micropdf417 } /bwipp.micropdf417SAMfnc1second isError
+{ (^FNC@1A) (parsefnc dontdraw) micropdf417 } /bwipp.invalidAIMapplicationIndicator isError

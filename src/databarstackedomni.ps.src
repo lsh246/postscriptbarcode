@@ -50,7 +50,7 @@ dup /databaromni dup /uk.co.terryburton.bwipp findresource put
 begin
 /databarstackedomni {
 
-    8 dict begin
+    21 dict begin
     {
 
     /dontdraw false def
@@ -67,7 +67,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -103,9 +104,15 @@ begin
     /checksum 10 checksum 10 mod sub 10 mod def
     barcode length 18 eq {
         barcode 17 get checksum 48 add ne {
-            /bwipp.databarstackedomniBadCheckDigit (Incorrect GS1 DataBar Stacked Omnidirectional check digit provided) //raiseerror exec
+            /bwipp.databarstackedomniBadCheckDigit
+            [ (Incorrect GS1 DataBar Stacked Omnidirectional check digit provided: expected ) checksum 20 string cvs (, not ) barcode 17 1 getinterval ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            //raiseerror exec
         } if
-    } if
+    } {
+        /checkdigit 1 string dup 0 checksum 48 add put /report //render exec  % Added to a short input
+    } ifelse
     18 string
     dup 0 barcode putinterval
     dup 17 checksum 48 add put
@@ -130,10 +137,11 @@ begin
     options (xnom) xnom put
     options (xmin) xmin put
     options (xmax) xmax put
-    options (hnom) hnom put
+    options (hnom) hnom dup -1 ne { mag mul } if put  % Magnified, since mag is not passed on
     options (modunit) modunit put
 
     /uk.co.terryburton.bwipp._dontdraw true def
+    /uk.co.terryburton.bwipp._nested true def
     barcode options //databaromni exec /args exch def
 
     args (opt) options put
@@ -147,7 +155,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/databarstackedomni dup load /uk.co.terryburton.bwipp defineresource pop
+/databarstackedomni dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

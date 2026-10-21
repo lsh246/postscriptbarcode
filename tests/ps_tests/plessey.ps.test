@@ -48,6 +48,17 @@
 ] debugIsEqual
 
 
+% Figures
+
+{ (12345) (dontdraw) plessey /sbs get  % AIM HD-13-007 (AIMD018) AIM-035/88 Figure 3, same
+} [ 3 2 3 2 1 4 3 2 3 2 1 4 1 4 1 4 1 4 3 2 1 4 1 4 3 2 3 2 1 4 1 4 1 4 1 4 3 2 1 4 3 2 1 4 3 2 1 4 1 4 3 2 3 2 1 4 1 4 3 2 3 2 3 2 5 4 1 4 1 2 3 2 3 ] debugIsEqual
+
+% { (4158963641) (dontdraw) plessey /sbs get
+% } [ 3 2 3 2 1 4 3 2 1 4 1 4 3 2 1 4 3 2 1 4 1 4 1 4 3 2 1 4 3 2 1 4 1 4 1 4 1 4 3 2 3 2 1 4 1 4 3 2 1 4 3 2 3 2 1 4 3 2 3 2 1 4 1 4 1 4 3 2 3 2 1 4 1 4 1 4 3 2 1 4 3 2 1 4 1 4 1 4 1 4 1 4 3 2 1 4 3 2 1 4 3 2 1 4 3 5 1 4 1 2 3 2 3 ] debugIsEqual
+{ (4158963641) (dontdraw) plessey /sbs get  % AIM HD-13-007 (AIMD018) AIM-035/88 Figure 4, not same, figure termination bar 3X then space (data and check characters same)
+} [ 3 2 3 2 1 4 3 2 1 4 1 4 3 2 1 4 3 2 1 4 1 4 1 4 3 2 1 4 3 2 1 4 1 4 1 4 1 4 3 2 3 2 1 4 1 4 3 2 1 4 3 2 3 2 1 4 3 2 3 2 1 4 1 4 1 4 3 2 3 2 1 4 1 4 1 4 3 2 1 4 3 2 1 4 1 4 1 4 1 4 1 4 3 2 1 4 3 2 1 4 3 2 1 4 5 4 1 4 1 2 3 2 3 ] debugIsEqual
+
+
 %
 % Smoke test: strictspec renders without error
 %
@@ -59,3 +70,18 @@
 
 % propspec smoke test
 { 0 0 moveto (01234ABCD) (propspec) plessey true } true isEqual
+
+
+%
+% Check digit: the digit expected in the error, and the digit added on request
+%
+{ (01234ABCD00) (dontdraw validatecheck) plessey } [/bwipp.plesseyBadCheckDigits (Incorrect Plessey check digits provided: expected DC, not 00)] isErrorInfo
+{ 10 dict begin /uk.co.terryburton.bwipp.report 1 dict def (01234ABCD) (dontdraw ) plessey pop uk.co.terryburton.bwipp.report /checkdigit known { uk.co.terryburton.bwipp.report /checkdigit get } { null } ifelse end } null isEqual
+
+%
+% validatecheck with short inputs raises a BWIPP error or encodes
+%
+
+{ (1) (dontdraw validatecheck) plessey } /bwipp.plesseyBadLength isError
+{ (1) (dontdraw validatecheck unidirectional) plessey } /bwipp.plesseyBadLength isError
+{ (00) (dontdraw validatecheck unidirectional) plessey pop true } true isEqual

@@ -104,3 +104,27 @@
   { 1 0 dtransform abs exch abs add 0 1 dtransform abs exch abs add sub abs 0.0001 lt }
   { pop false } ifelse
   end grestore } true isEqual
+
+%
+% Basepoint snaps to the target grid when griddpi differs from the device resolution
+%
+{
+    gsave 9.74173 9.74 translate
+    10 dict begin /griddpi 300 def
+    /gridsetup render pop pop pop pop
+    0 0 transform  % Device coordinates at 72 dpi
+    300 72 div mul dup round sub abs 0.0001 lt
+    exch 300 72 div mul dup round sub abs 0.0001 lt and
+    end grestore
+} true isEqual
+
+%
+% Background without a border, with and without gridfit, for each renderer
+%
+{ 0 0 moveto << /ren /renmatrix /pixs [1 0 0 1] /pixx 2 /pixy 2 /borderleft 4 /borderright 4 /bordertop 4 /borderbottom 4
+    /opt << /backgroundcolor (FFFF00) >> >> /renmatrix /uk.co.terryburton.bwipp findresource exec true } true isEqual
+{ 0 0 moveto << /ren /renmatrix /pixs [1 0 0 1] /pixx 2 /pixy 2 /borderleft 4 /borderright 4 /bordertop 4 /borderbottom 4
+    /opt << /backgroundcolor (FFFF00) /gridfit true /griddpi 300 >> >> /renmatrix /uk.co.terryburton.bwipp findresource exec true } true isEqual
+{ 0 0 moveto << /ren /renlinear /sbs [1 1 1] /bhs [1 1] /bbs [0 0] /borderleft 10 /borderright 10
+    /opt << /backgroundcolor (FFFF00) /gridfit true /griddpi 300 >> >> /renlinear /uk.co.terryburton.bwipp findresource exec true } true isEqual
+{ 0 0 moveto (This is MaxiCode) (backgroundcolor=FFFF00 gridfit griddpi=300) /maxicode /uk.co.terryburton.bwipp findresource exec true } true isEqual

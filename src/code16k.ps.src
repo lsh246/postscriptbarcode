@@ -54,6 +54,7 @@ begin
 /code16k.sa2  -7 def  /code16k.sb2  -8 def  /code16k.sc2  -9 def
 /code16k.pad -10 def  /code16k.sb3 -11 def  /code16k.sc3 -12 def
 /code16k.fn1 -13 def  /code16k.fn2 -14 def  /code16k.fn3 -15 def  /code16k.fn4 -16 def
+/code16k.fna -17 def  % FNC1 in second position, after an AIM application indicator
 
 /swa //code16k.swa def  /swb //code16k.swb def  /swc //code16k.swc def
 /sa1 //code16k.sa1 def  /sb1 //code16k.sb1 def  /sc1 //code16k.sc1 def
@@ -207,17 +208,20 @@ begin
 
 /code16k {
 
-    64 dict begin
+    79 dict begin
     {
 
     /dontdraw false def
     /sam -1 def
+    /sampos -1 def
+    /samtotal -1 def
     /rows 0 def
     /rowheight 8 def
     /sepheight 1 def
     /raw false def
     /parse false def
     /parsefnc false def
+    /readerinit false def
     /strictspec false def
     /propspec false def
     /loosespec false def
@@ -229,7 +233,8 @@ begin
     /xmax -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -263,6 +268,22 @@ begin
         /bwipp.code16kBadSepHeight (Code 16K must have sepheight from 1 to 5) //raiseerror exec
     } if
 
+    sampos -1 ne samtotal -1 ne or {
+        sam -1 ne {
+            /bwipp.code16kSAMconflict (sam cannot be given with sampos and samtotal) //raiseerror exec
+        } if
+        sampos -1 eq samtotal -1 eq or {
+            /bwipp.code16kSAMincomplete (Structured Append requires sampos and samtotal) //raiseerror exec
+        } if
+        samtotal 2 lt samtotal 9 gt or {
+            /bwipp.code16kBadSAMtotal (The samtotal must be from 2 to 9) //raiseerror exec
+        } if
+        sampos 1 lt sampos samtotal gt or {
+            /bwipp.code16kBadSAMpos (The sampos must be from 1 to samtotal) //raiseerror exec
+        } if
+        /sam sampos 10 mul samtotal add def
+    } if
+
     sam -1 ne {
         true
         1 {
@@ -278,6 +299,10 @@ begin
     sam -1 ne {/rows 16 def} if
 
     raw {
+
+        readerinit {
+            /bwipp.code16kReaderinitRaw (Reader initialisation is not available with raw codewords, which can include FNC3 directly) //raiseerror exec
+        } if
 
         /mode 0 def
         /cws barcode length array def
@@ -312,10 +337,46 @@ begin
             (FNC1) //code16k.fn1
             (FNC2) //code16k.fn2
             (FNC3) //code16k.fn3
+            (FNC@) //code16k.fna
 %            (FNC4) fn4        Not user accessible as encoded automatically
         >> def
         barcode fncvals //parseinput exec /msg exch def
         /msglen msg length def
+
+        %
+        % Reader initialisation leads with FNC3. Readers do not transmit the data, so FNC1 in first
+        % or second position would declare a format that is never received
+        %
+        readerinit {
+            msglen 0 gt { msg 0 get dup //code16k.fn1 eq exch //code16k.fna eq or } { false } ifelse {
+                /bwipp.code16kReaderinitFNC1 (Reader initialisation is not available with FNC1 in first or second position) //raiseerror exec
+            } if
+            /msg msglen 1 add array dup 0 //code16k.fn3 put dup 1 msg putinterval def
+            /msglen msg length def
+        } if
+
+        %
+        % FNC1 in second position follows an AIM application indicator of one letter or two digits
+        %
+        /fnc1second msglen 0 gt { msg 0 get //code16k.fna eq } { false } ifelse def
+        fnc1second {
+            /appindlen msg 1 get dup 48 ge exch 57 le and { 2 } { 1 } ifelse def
+            /msg [
+                msg 1 appindlen getinterval aload pop
+                //code16k.fn1
+                msg appindlen 1 add msglen appindlen sub 1 sub getinterval aload pop
+            ] def
+        } if
+        parsefnc {  % Function characters only come from parsefnc
+            msg {
+                //code16k.fna eq {
+                    /bwipp.code16kFNC1secondNotFirst (FNC1 in second position must be declared at the start of the data) //raiseerror exec
+                } if
+            } forall
+        } if
+        fnc1second sam -1 ne and {
+            /bwipp.code16kSAMfnc1second (Structured Append is not available with FNC1 in second position) //raiseerror exec
+        } if
 
         %
         % Standard and extended ASCII runlength at position
@@ -357,24 +418,36 @@ begin
         /msglen msg length def
 
         %
-        % Determine digit runlength and characters from given position
+        % Pre-compute setC digit runlength from each position; two parity
+        % arrays because FNC1 only counts when s is even.
         %
+        /numsAtNEven [ msglen 1 add {0} repeat ] def
+        /numsAtSEven [ msglen 1 add {0} repeat ] def
+        /numsAtNOdd  [ msglen 1 add {0} repeat ] def
+        /numsAtSOdd  [ msglen 1 add {0} repeat ] def
+        msglen 1 sub -1 0 {
+            /i exch def
+            /ch msg i get def
+            setc ch known not {
+                numsAtNEven i 0 put  numsAtSEven i 0 put
+                numsAtNOdd  i 0 put  numsAtSOdd  i 0 put
+            } {
+                ch //code16k.fn1 eq {
+                    numsAtNEven i 1 numsAtNEven i 1 add get add put
+                    numsAtSEven i 2 numsAtSEven i 1 add get add put
+                    numsAtNOdd  i 0 put
+                    numsAtSOdd  i 0 put
+                } {
+                    numsAtNEven i 1 numsAtNOdd  i 1 add get add put
+                    numsAtSEven i 1 numsAtSOdd  i 1 add get add put
+                    numsAtNOdd  i 1 numsAtNEven i 1 add get add put
+                    numsAtSOdd  i 1 numsAtSEven i 1 add get add put
+                } ifelse
+            } ifelse
+        } for
         /numsscr {
-            /n 0 def /s 0 def
-            /p exch def {
-                p msglen ge {exit} if
-                msg p get
-                dup setc exch known not {pop exit} if
-                //code16k.fn1 eq {
-                    % FNC1 in odd position of run like two digits
-                    s 2 mod 0 eq {/s s 1 add def} {exit} ifelse
-                } if
-                /n n 1 add def
-                /s s 1 add def
-                /p p 1 add def
-            } loop
-            n s
-        } def
+            dup numsAtNEven exch get exch numsAtSEven exch get
+        } bind def
 
         %
         % Encoding for each alphabet
@@ -441,6 +514,22 @@ begin
                 /j 2 def
                 /cset (setb) def
                 /mode 7 def
+                exit
+            } if
+            % FNC1 in second position: letter . fnc1 => b, two digits . fnc1 => c
+            fnc1second {
+                appindlen 1 eq {
+                    /cset (setb) def
+                    /mode 1 def
+                    msg 0 get encb
+                    //code16k.fn1 encb
+                } {
+                    /cset (setc) def
+                    /mode 2 def
+                    msg 0 2 getinterval encc
+                    //code16k.fn1 encc
+                } ifelse
+                /i appindlen 1 add def
                 exit
             } if
             % empty => b
@@ -852,42 +941,51 @@ begin
     /allone [ 81 {1} repeat ] def
     /seprow [ 10 {0} repeat 70 {1} repeat 0 ] def
 
-    /rowmult numcomprows array def
+    /rowheights numcomprows array def
     /pos 0 def  /ri 0 def
 
     % Top separator
     pixs pos allone putinterval
     /pos pos 81 add def
-    rowmult ri sepheight put  /ri ri 1 add def
+    rowheights ri sepheight put  /ri ri 1 add def
 
     % Data rows with separators
     0 1 r 2 sub {
         /i exch def
         pixs pos rowbits i get putinterval
         /pos pos 81 add def
-        rowmult ri rowheight put  /ri ri 1 add def
+        rowheights ri rowheight put  /ri ri 1 add def
         pixs pos seprow putinterval
         /pos pos 81 add def
-        rowmult ri sepheight put  /ri ri 1 add def
+        rowheights ri sepheight put  /ri ri 1 add def
     } for
 
     % Last data row
     pixs pos rowbits r 1 sub get putinterval
     /pos pos 81 add def
-    rowmult ri rowheight put  /ri ri 1 add def
+    rowheights ri rowheight put  /ri ri 1 add def
 
     % Bottom separator
     pixs pos allone putinterval
-    rowmult ri sepheight put
+    rowheights ri sepheight put
+
+    %
+    % Report the choices in the form of the options that select them
+    %
+    /rows r /report //render exec
 
     <<
     /ren /renmatrix
     /pixs pixs
     /pixx 81
     /pixy symhgt
-    /rowmult rowmult
+    /rowheights rowheights
     /height symhgt 72 div
     /width 81 72 div
+    /borderleft 0.0     % The quiet zones are within the symbol, spanned by its top and bottom bars
+    /borderright 0.0
+    /bordertop 0.0
+    /borderbottom 0.0
     /strictspec strictspec
     /loosespec loosespec
     /xdim xdim
@@ -905,7 +1003,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/code16k dup load /uk.co.terryburton.bwipp defineresource pop
+/code16k dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

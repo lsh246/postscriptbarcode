@@ -19,7 +19,7 @@ These must be followed, otherwise you must be prepared to defend your choices:
 
 - Create atomic, logical commits that complete one task.
 - If a file is updated then its copyright date should be bumped. Ensure that the current year is used.
-- Create an entry in CHANGES for each user-visible change. If the current change block has been published, create a new block dated "XXXX-XX-XX". Observe the layout and style of pre-existing contents.
+- Create an entry in CHANGES for each user-visible change, one line per distinct user-visible impact: a fix that both stops an error and corrects output gets two lines. If the current change block has been published, create a new block dated "XXXX-XX-XX". Observe the layout and style of pre-existing contents.
 - Unless the changes are tiny and consistent, there should be one commit per updated resource.
 - Use sparse comments explaining "why" not "how".
 - Ensure that code comments describe only the current code and do not reference changes made with respect to old code - that's what commit descriptions are for.
@@ -118,14 +118,21 @@ large values at define time from small operands and reference via `//name`.
 "Global context" is an optional dictionary configured in **global VM**
 containing optional keys that affect the behaviour of BWIPP:
 
-- `preload`        - Perform eager initialisation of normally lazy variables during resource definition
-- `enabledebug`    - Allow the user to set debug options (e.g. `debugcws`), for development purposes including activation of hooks
-- `enabledontdraw` - Allow the user to set dontdraw, in case they are providing custom renderers
-- `hooks`          - Dictionary of hook procedures for debugging purposes, including profiling
-- `default_*`      - Defaults for certain renderer options set by the user, e.g. `default_barcolor`
-- `loosespec`        - Enable best-fit specification mode globally (implies `strictspec`, lenient)
-- `strictspec`       - Enable strict physical specification mode globally
-- `propspec`       - Enable proportional specification mode globally (linear only)
+- `preload`              - Perform eager initialisation of normally lazy variables during resource definition
+- `enabledebug`          - Allow the user to set debug options (e.g. `debugcws`), for development purposes
+- `enabledontdraw`       - Allow the user to set dontdraw, in case they are providing custom renderers
+- `hooks`                - Dictionary of hook procedures for debugging purposes, including profiling
+- `named_colors`         - Dictionary of color names that color options accept
+- `default_*`            - Defaults for options that the user does not set, e.g. `default_barcolor` (renderers), `default_modunit` (matrix encoders)
+- `loosespec`            - Enable best-fit specification mode globally (implies `strictspec`, lenient)
+- `strictspec`           - Enable strict physical specification mode globally
+- `propspec`             - Enable proportional specification mode globally (linear only)
+- `<resource>.<setting>` - Settings of one resource, e.g. `dotcode.maxrows`, `qrcode.coeffscachemax`
+
+Keys are read on each call, so that they apply to resources already loaded,
+except those that shape what a resource builds when it is defined: `preload`,
+`hooks` and the FIFO cache parameters, which must be set before the resource
+is loaded.
 
 For example:
 
@@ -196,7 +203,8 @@ Each resource source file has a similar structure:
    - Runs once during resource definition, with values immediately referenced by main procedure; allocate once during initialisation, then reuse at runtime
    - Names MUST be prefixed with the resource name (e.g., `encoder.charmap`) - the Makefile extracts all `//name` references to populate the packager's atload template, requiring globally unique names
    - `//name` immediate references are resolved at parse time, embedding the value directly into procedures
-   - Embedded procedures should have explicit `bind`
+   - Embedded procedures should have explicit `bind`, which runs once at resource definition
+   - Only procedures needed outside the main procedure belong here: builders of static data, helpers of the lazy initialisation procedure, and FIFO cache generators
    - Must be marked `readonly`
 
 7. **Initialisation of any FIFO caches**
@@ -214,6 +222,8 @@ Each resource source file has a similar structure:
    - Uses immediate references to static data
    - Calls lazy initialisation procedure
    - Makes use of any named FIFO caches by executing their `fetch` method
+   - Defines its helper procedures with `/name { ... } def`, each placed just before the code that uses it so that the code reads in order
+   - Helper procedures have no `bind` of their own: binding the main procedure binds them, whereas a `bind` within it would execute on every call
    - Bind the main procedure whilst inhibiting binding of non-standard operators defined on some RIPs, i.e. `barcode`
 
 10. **Resource definition**
@@ -344,7 +354,10 @@ Example for an encoder:
     %
     % 2. Process input
     %
-    //processoptions exec /options exch def
+    % Options are processed before the data is named, so that no option can
+    % overwrite it, and the data is dropped if processing raises an error
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /barcode exch def
 
     %
@@ -378,6 +391,16 @@ Example for an encoder:
     %   - Mask evaluation and selection
     %   - Function module placement
     %
+
+    % Helper procedures are defined just before their use, without bind
+    /addtobits {  % bitstring ->
+        dup bits j 3 -1 roll putinterval
+        length j add /j exch def
+    } def
+
+    /bits 1000 string def
+    /j 0 def
+    (0011) addtobits
 
     %
     % 7. Resolve bar height from spec (linear only, before bhs/bbs construction)
@@ -424,6 +447,30 @@ To avoid orphaning stack entries when a resource does not run to completion — 
 as when another resource invokes `raiseerror` — resources must execute other
 resources only with a clean stack.
 
+More generally, a resource must never leave its own entries on the stack across
+a call that can raise an error, whether to another resource or to a helper such
+as `render`. Compute the value first and name it afterwards:
+
+```postscript
+% Bad: /height is orphaned if resolve_height raises an error
+/height /resolve_height //render exec def
+
+% Good
+/resolve_height //render exec /height exch def
+```
+
+The same holds for a `mark` or `[` whose elements come from calls that can
+raise an error (see "Array Extension in Loops" below), and for the graphics
+state: a resource that calls a renderer within its own `gsave` restores the
+graphics state before re-propagating an error (see `swissqrcode`):
+
+```postscript
+gsave
+...
+{ //renmatrix exec } stopped { grestore stop } if
+grestore
+```
+
 To avoid leaving entries on the dict stack when an error is raised, each
 resource's `stopped` context catches the `stop` from `raiseerror`, and then
 runs `{end stop}` to close the dictionary and re-propagate.
@@ -435,6 +482,23 @@ modified options:
 % Good: /args is only pushed after inner encoder succeeds
 barcode options //innerencoder exec /args exch def
 ```
+
+Before delegating, the wrapper defines markers in its own dictionary, which
+the inner encoder finds with `where` and which vanish with the wrapper's `end`:
+
+```postscript
+/uk.co.terryburton.bwipp._dontdraw true def  % Return the structure; do not render
+/uk.co.terryburton.bwipp._nested true def    % Skip outermost-only work
+barcode options //innerencoder exec /args exch def
+```
+
+`_dontdraw` means only "return the structure", so a host may set it to encode
+once and render the structure itself. `_nested` suppresses the work that
+belongs to the outermost encoder: reading global spec defaults and validating
+the combination of spec options. Only a wrapper that does that work itself
+sets `_nested`; a wrapper that passes the options through sets only
+`_dontdraw`, leaving the work to the inner encoder. A host must not set
+`_nested`.
 
 
 ### Implementation Limit Guards
@@ -477,6 +541,7 @@ showpage
 - Accepts space-separated `key=value` pairs or just `key` (to set boolean to true)
 - Options update corresponding PostScript variable in the current dictionary, only if it exists
 - Values are type checked against the option's default value type, otherwise error is raised
+- A dictionary of options is copied, so the caller's dictionary is left unchanged and may be read-only, and a resource may alter the dictionary that is returned
 
 
 ### Barcode Data Parsing (`parseinput.ps.src`)
@@ -522,6 +587,9 @@ For a GS1 Digital Link URI:
 `parseinput` is applied to each extracted AI value (from `vals`) of bracketed AI syntax inputs, and to the overall URI for GS1 Digital Link inputs.
 
 GS1-enabled encoders can disable validation checks using the `dontlint` option.
+With `dontlint` an encoder places no restriction on the data beyond what it
+needs to run: it still refuses data that it cannot encode, with an error of
+its own rather than a PostScript error.
 
 
 ### Error Handling (`raiseerror.ps.src`)
@@ -584,10 +652,9 @@ pixel-locking at 72 DPI:
   (1 inch) default bar height. At 72 DPI, 1 module = 1 device pixel.
 - **Matrix (`renmatrix`):** `modunit` points per module (1pt or 2pt depending
   on symbology). Output dict `width`/`height` = `cols * modunit / 72` inches.
-- **MaxiCode (`renmaximatrix`):** Fixed 2.4945 scale from 1pt modules to
-  0.88mm hexagons. Hex geometry uses √3-based constants for correct aspect
-  ratio at any scale; pixel-locking of hex vertices is inherently imperfect
-  on a square grid.
+- **MaxiCode (`renmaximatrix`):** 1 unit per module scaled to the nominal
+  0.88mm pitch (2.4945pt). Module geometry uses the specification's √3-based
+  proportions; dark hexagons are the pitch less 0.12mm.
 
 External scaling or the `width`/`height` options resize from these defaults.
 The `strictspec` system (below) provides an alternative path that renders at
@@ -616,6 +683,71 @@ cause gridfit to silently skip via the `hwxres` guard.
 returns `true` on success, `/errorname (info) false` on spec violation. The
 caller (renderer) is responsible for cleanup (`grestore`) before raising the
 error via `raiseerror`.
+
+**Device setup:** `render.gridsetup` performs the resolution probing, target
+pixel matrix and basepoint snapping shared by all grid fitting, returning
+`devpx devpy griddpi true` (target pixels per user unit per axis, and the
+target resolution) or `false` when the device resolution is bogus.
+`render.gridfit` builds on it; renderers with symbology-specific pixel
+geometry call it directly.
+
+**Pixel fonts:** Round and hexagonal elements that gridfit places on the
+pixel grid are drawn, below a per-renderer threshold of pixels per module,
+from a pixel font: the first dark column of each row, or null, for a shape
+symmetric about its middle row and column. Fonts are computed in integer
+arithmetic on doubled coordinates, with `render.isqrtlt` bounding circular
+rows exactly at any real precision, so the bitmap is identical on every
+interpreter. `render.fontrects` converts a font into the rectangles of its
+bands of equal-width rows for one `rectfill`, a band reaching a row into a
+wider neighbour so that bands meet without seams. Every exposed edge is moved
+`render.pixelinset` (1/16 px) towards the dark side so that no edge lies on a
+pixel boundary. Edges exactly on boundaries survive a decimal vector
+intermediate only by luck: a PDF writer's six-decimal scale puts them a few
+millionths of a pixel over, and an any-part-of-pixel rasteriser then paints
+the neighbouring row. The inset is invisible at the target resolution and
+keeps the round trip through PDF exact under both any-part-of-pixel and
+antialiased rasterisation. A rasteriser that samples general polygons at a
+pixel corner loses a row and a column of each non-rectangular outline
+instead; rectangles are unaffected, and no edge placement for a polygon
+satisfies both rules. At or above the threshold, paths on the same pixel
+geometry are used, so the switch moves no edge by more than a pixel. Without
+gridfit, output is always paths.
+
+**MaxiCode (`renmaximatrix`):** Follows the specification's practical
+printing guidance rather than uniform snapping. The module pitch X is a whole
+number of target pixels, and under `strictspec` the rounding is retried the
+other way when either the symbol width (29X) or the row pitch (round(X√3/2),
+as an equivalent X-dimension) falls outside `xmin`/`xmax`. The CTM is then
+one unit per pixel. The gap between hexagons, which carries the inkspread, is
+a whole number of pixels, the finder radii are half pixels, and each hexagon
+lies within half a pixel of the centre of its cell. Below
+`renmaximatrix.vectorminpx` pixels per module the hexagons are pixel fonts:
+the pixel centres within the module's cell of the integer lattice, inset so
+that hexagons are `s` pixels apart in a row. Below
+`renmaximatrix.stepfontpx` the cell has the city-block boundaries of the
+specification's filling from the centre out, which keep small hexagons
+tapered where Euclidean cells square them off; above it the cell is Euclidean
+and diagonal neighbours at a positive gap are never 8-connected. A negative
+gap moves the diagonal edges outward and adds font rows. The finder rings
+sample pixel centres between half-pixel quantised radii, each ring an outer
+and an inner staircase outline (`eofill`) derived for one quadrant and
+reflected into the other three in a centred matrix.
+
+**Dots (`renmatrix`):** With `dotty`, when gridfit makes modules square and a
+whole number of pixels, each dot is a disc of whole-pixel diameter within
+half a pixel of the module's centre: the largest disc up to the module whose
+diagonal neighbours share neither an edge nor a corner, less the inkspread in
+whole pixels. Below `renmatrix.dotvectorminpx` pixels per module each dot is
+one `rectfill` of the disc's font; at or above, an arc of the same diameter.
+From that size rasterisers agree on the width of arcs on the pixel grid,
+though not on their outline, and arcs give the smaller document.
+
+**Background:** Without a border or bearer bars the background is the quiet
+zone and is drawn at its nominal size, not reduced by the inkspread. Under
+gridfit its edges lie on pixel boundaries, so `render.renderborder` insets them
+by `render.pixelinset`, measured with `render.gridsetup`, for the same reason
+as the pixel fonts: a vector intermediate's rounding would otherwise paint the
+neighbouring row or column.
 
 **EPS safety:** When `gridfit` is not enabled (and `griddpi` is not set), no
 device-dependent operators (`defaultmatrix`, `dtransform`) are executed.
@@ -667,7 +799,7 @@ naturally pixel-locked.
 All three modes (`strictspec`, `propspec`, `loosespec`) can be set per-symbol
 via options or globally via `global_ctx`. Each encoder reads global
 defaults via the `global_encoder_defaults` dispatch helper, guarded by
-`_dontdraw` so that sub-encoders called by wrappers do not re-read
+`_nested` so that sub-encoders called by wrappers do not re-read
 global defaults. Typical global configurations:
 
 ```postscript
@@ -693,7 +825,7 @@ is not found, `default` silently passes; non-default profiles error.
 **Helpers in render (dispatch table):**
 
 - `global_encoder_defaults` — reads `loosespec`, `strictspec`, `propspec` from
-  `global_ctx` when local values are false; guarded by `_dontdraw` to
+  `global_ctx` when local values are false; guarded by `_nested` to
   prevent sub-encoders from re-reading. `loosespec` implies `strictspec`.
 - `global_renderer_defaults` — reads `default_barcolor`,
   `default_backgroundcolor`, `default_bordercolor`, `default_inkspread`,
@@ -714,6 +846,37 @@ is not found, `default` silently passes; non-default profiles error.
   `height` is not permitted (use `hdim`).
 - `validate_xdim` — low-level `xdim xmin xmax` bounds check; returns `true`
   or `/errorname (info) false` with formatted error string
+- `report` — `key value`; puts the value into a caller-supplied
+  `uk.co.terryburton.bwipp.report` dictionary found with `where`, otherwise
+  does nothing. Renderers record `xdim`, `ydim` (matrix) or `hdim` (linear),
+  `xmin` and `xmax` in mm as they apply the strictspec scale; `gridfit`
+  replaces `xdim` with the snapped value and rescales the caller's vertical
+  keys, recording the factors as `gridscale`, an array of the X and Y
+  factors (the bar height scales with X; the module height and MaxiCode's
+  row pitch snap separately), so that dividing by them recovers the
+  specification's values. `resolve_strictspec` records `hnom` (`hnom *
+  mag`, in mm) where it derives a linear encoder's default `hdim`, so that
+  a user `hdim` below it shows truncation; wrappers leave this to the
+  encoder that they wrap.
+  `resolve_strictspec` (and `renmatrix`, for `width`/`height`) record
+  `fallback` and `fallbackmsg`, the name and message of the error that
+  loosespec suppressed when it drops out of spec mode.
+- `specfail` — `errorname message`; a physical specification that cannot
+  apply: raises the error under strictspec, and under loosespec reports it as
+  `fallback`/`fallbackmsg` (a copy of the message) for the caller to drop out
+  of spec mode
+  Encoders record `checkdigit` when they add check characters on the
+  user's behalf (a short input or `includecheck`), not for check characters
+  that the symbology always carries; a `null` value removes a key, so that
+  a wrapper can replace what the encoder it wraps recorded.
+  `qrcode` records `samparity`, the Structured Append parity of the message
+  that it encodes, so that a caller can derive the parity of a message that
+  it splits across symbols.
+  Encoders of symbols with a size, error correction level, mask or mode
+  record the choice under the option that selects it, as that option's
+  value, so that giving the reported values as options reproduces the
+  symbol. The PDF417 and MicroPDF417 components of a composite record
+  nothing, and `gs1-cc` records `ccversion` and `cccolumns` in their place.
 
 **Encoder integration pattern** (see `ean13.ps.src` for linear,
 `qrcode.ps.src` for matrix):
@@ -722,7 +885,8 @@ is not found, `default` silently passes; non-default profiles error.
    `loosespec`, `propspec`, `strictspec`)
 2. After processoptions, apply global defaults:
    ```postscript
-   /apply //processoptions exec /options exch def
+   {null /apply //processoptions exec} stopped {pop stop} if
+   /options exch def
    /global_encoder_defaults //render exec
    ```
 3. After input validation, call AST and strictspec resolution:
@@ -730,9 +894,10 @@ is not found, `default` silently passes; non-default profiles error.
    /ENCODER ast /apply_ast //render exec not { //raiseerror exec } if
    /resolve_strictspec //render exec
    ```
-4. For linear encoders, resolve height with fallback to encoder default:
+4. For linear encoders, resolve height with fallback to encoder default,
+   naming it only afterwards so that an error leaves the stack clean:
    ```postscript
-   /height /resolve_height //render exec dup -1 eq { pop <default> } if def
+   /resolve_height //render exec dup -1 eq { pop <default> } if /height exch def
    ```
 5. Pass `strictspec`, `loosespec`, `xdim`, `xmin`, `xmax`, `modunit` in the
    intermediate dict
@@ -742,14 +907,23 @@ is not found, `default` silently passes; non-default profiles error.
 types such as pdf417, micropdf417, codablockf, code16k, code49).
 
 **Renderer scaling:** Each renderer applies `xdim 72 mul 25.4 div modunit div
-dup scale` when `strictspec` is true. `renmaximatrix` divides additionally by
-its existing 2.4945 scale factor.
+dup scale` when `strictspec` is true. `renmaximatrix` scales to `xdim` per
+module in place of the nominal 0.88mm.
+
+**Inkspread semantics:** `inkspread` is the total reduction in the width of
+each dark element, half on each edge, as a fraction of the module, and every
+renderer defaults it to 0.15. An inkspread of 0 renders the nominal geometry
+of the specification, so spacing that a specification makes part of the
+symbol, such as the 0.12mm undercut of MaxiCode's dark hexagons, is built in
+rather than expressed as inkspread.
 
 **Inkspread under strictspec:** Renderers adjust inkspread to maintain a fixed
 physical amount (mm) rather than a proportional reduction. For `renlinear`,
 the adjustment is applied before bar width computation (since bars are
 pre-computed into the `bars` array). For `renmatrix` and `renmaximatrix`, it
-is applied after the strictspec scale, before module rendering.
+is applied after the strictspec scale, before module rendering. A fixed amount
+can span many modules at a small X-dimension, so geometry whose cost grows
+with it, the MaxiCode geometry and gridfit dots, limits it to one module.
 
 **Wrapper framework:** The outermost encoder consumes the AST. All wrappers
 that have their own AST entry must:
@@ -760,16 +934,21 @@ that have their own AST entry must:
 4. `options (ast) undef` and `options (mag) undef` — consumed, do not
    leak to inner encoder
 5. Put all resolved spec values into `options` for the inner encoder
+   (`hnom` multiplied by `mag`, since `mag` is not passed on and the height
+   scales with it)
 6. For wrappers with a non-1.0 height default: fall back only when the
    sentinel survives and propspec won't derive:
    ```postscript
    height -1.0 eq { propspec hnom -1 ne and not { /height <default> def } if } if
    ```
 
+Such wrappers also set `_nested` before calling the inner encoder.
+
 Simple wrappers without their own AST (code32, hibccode128, etc.) need no
-spec handling — options flow through transparently. Their `height` should
-default to -1.0 (sentinel) so propspec/strictspec can derive via the inner
-encoder.
+spec handling — options flow through transparently, and since they do not set
+`_nested` the inner encoder reads the global spec defaults and validates the
+spec options. Their `height` should default to -1.0 (sentinel) so
+propspec/strictspec can derive via the inner encoder.
 
 **Composite wrappers** call both a linear encoder and gs1-cc. Spec options
 must reach the linear encoder but NOT gs1-cc (the 2D component has
@@ -779,7 +958,7 @@ linear encoder call and before the gs1-cc call:
 options (strictspec) undef
 options (propspec) undef
 ```
-For `gs1-128composite` which uses `<< options {} forall >>` clones, strip
+For `gs1-128composite`, which uses a `<< options {} forall >>` clone, strip
 from the clone passed to gs1-cc.
 
 
@@ -799,6 +978,14 @@ from the clone passed to gs1-cc.
 - Use `//name` immediate lookup for static data (avoids runtime allocation and dictionary lookups); use directly rather than creating local aliases (e.g., `//encoder.fnc1` not `/fnc1 //encoder.fnc1 def`)
 - Defer expensive computation to lazy init (first-run cost, cached thereafter)
 - When `latevars` needs a helper function, define it in static scope (bind it; see `auspost.rsprod`) and reference via `//encoder.helper exec`
+
+**Hot scan techniques**
+
+- Fuse related per-position outputs into one traversal, testing the shared per-position predicate once (build the mask layers together, testing data-vs-function module membership once per module; see `hanxin`, `qrcode`).
+- Skip a transform whose result is a known no-op rather than computing it (the identity mask yields an all-zero layer, so evaluate the unmasked symbol directly; see `hanxin`).
+- Classify positions in a hot scan by indexing a static string with a small per-position code, spilling to variables only on the rare matching branch (stem-corner detection in the region trace; see `renmatrix`).
+- Hoist a traversal whose result is candidate-invariant out of the per-candidate loop (the codeword placement walk visits vacant positions in a mask-independent order, so resolve the position sequence once and share it between masks; see `dotcode`).
+- Score a symbol together with a variant that differs at a few known positions by keeping a second set of tallies in the same traversal, adjusted only where the variant differs (the lit-edge variant in mask evaluation; see `dotcode`).
 
 **Conditional Assignment Pattern**
 
@@ -854,6 +1041,25 @@ Loops should be commented as such in the first line:
 } loop
 ```
 
+**Sizing working dictionaries**
+
+The `N dict begin` that opens a procedure's working dictionary should declare
+the number of names that the procedure can define: option defaults, working
+variables and helper procedures, including names defined only on some paths.
+A dictionary that fills beyond its declared size is grown on every call, which
+is expensive, while an oversized one costs allocation for nothing.
+
+Interpreters may round the table up to a power of two yet still grow it when
+its length reaches the declared size. A table that is then exactly or nearly
+full makes every lookup of a name that is defined further down the dictionary
+stack search most of it. When the count exceeds 7/8 of a power of two, declare
+a size past that power of two and give the count in a comment (see `kix`).
+
+Update the size whenever a change adds a name. To check it, temporarily print
+`currentdict length` before the procedure's final `end` and run its tests: the
+largest value printed must not exceed the declared size.
+
+
 **Reading Global Context**
 
 Read configuration from (optional) global context with a default:
@@ -898,6 +1104,70 @@ Cache parameter guidelines:
 - Set `limit=0` to disable caching
 - Set `max` and `limit` high enough to avoid evictions when memory allows
 
+Shape what you cache into the exact form the inner loop consumes, so no per-call
+massaging is needed: the Reed-Solomon caches hold generator coefficients
+reversed and in the log domain with a sentinel for a zero coefficient,
+`readonly`, and a companion lazy-init anti-log table spanning two field periods
+resolves log-sums without a modulo, so that each RSEC inner-loop step is a
+single `get`, log-add, `get` and `xor`/`put`. See `rsecbinary`, `rsecprime`.
+
+
+**Persistent chain of segments for per-state DP**
+
+When an optimiser maintains a candidate sequence per state and extends them
+per character, the naive `getinterval putinterval` copy-and-extend pattern is
+O(n^2) overall. Represent each candidate as a persistent chain of segments —
+a linked list of `[parent_node, segment_array]` cons cells where extension
+adds a new head node sharing the existing prefix via the parent pointer.
+Materialise once at the end by walking head-to-root.
+
+This is the pattern used by `azteccode`, `pdf417` and `micropdf417` in their
+encoding optimisers; see `pdf417.ps.src` (simplest variant) for the
+canonical form including the `flatten` helper.
+
+
+**Collapse relaxation passes via precomputed closure**
+
+When a per-state optimiser relaxes candidate costs to a fixed point, precompute
+the transitive closure of the transition tables so that a single relaxation pass
+per character reaches the fixed point rather than iterating to convergence. See
+`azteccode`, whose latch tables are transitively closed.
+
+
+**Shortest encodation over mode states**
+
+To choose between encodation modes, find the shortest encodation by dynamic
+programming over the positions of the data with a cost for each mode, then
+trace back the tokens of the cheapest path. See `gridmatrix` and `hanxin`,
+which share this structure:
+
+- Tokens: from each position and mode, the characters encodable next and the
+  mode that they leave the optimiser in. A group that must end its mode, such
+  as a shorter final group of numerals, leads to a mode that can only be
+  converted out of.
+- Conversions: once per position, before the tokens, relax each mode from the
+  others, using a static table of conversion costs closed so that one pass
+  suffices (`gridmatrix`). Where conversions mostly cost a terminator plus a
+  mode indicator, relax from the cheapest mode to close and the few direct
+  switches instead (`hanxin`), trying the candidates in the order of the
+  modes converted from so that ties resolve as the full table would.
+- Storage: keep the costs for a window of positions one longer than the
+  longest token, and record the way back as a byte for each mode and
+  position, the distance back times 16 plus the mode, in a string for each
+  mode, with the mode converted from plus one in another. Strings for each
+  mode stay within the 65535 limit at any symbol capacity.
+- Output: trace back into a flat array of mode, start and end triples, and
+  write the bits into a preallocated buffer through a scratch string.
+
+
+**Derive per-candidate ECC via code linearity**
+
+Reed-Solomon codes are linear over their field, so when each candidate message
+is the base message plus scaled fixed component vectors (e.g. masking adds a
+mask codeword and a ramp), compute the ECC of the base message once, cache the
+geometry-dependent component ECCs, and derive each candidate's ECC as a cheap
+scaled sum — replacing a full Reed-Solomon pass per candidate. See `dotcode`.
+
 
 ### Anti-patterns
 
@@ -941,8 +1211,15 @@ counttomark array astore
 If use of stack is difficult, e.g. due to complex backtracking, then
 pre-allocate and, if size is bounded, over-size then trim with `getinterval`.
 
+Also pre-allocate when computing an element can raise an error, since the
+`mark` and the elements so far would otherwise be orphaned on the stack (see
+`gs1process`, which parses each AI value into a pre-allocated array).
+
 Extension of small arrays with `/arr [ arr aload pop ... ] def` is
 acceptable for one-time operations outside loops.
+
+For the per-state case where many candidate sequences are extended in
+parallel, see "Persistent chain of segments for per-state DP" above.
 
 
 **Hot Loop Stack Pattern**
@@ -1057,13 +1334,12 @@ By default hooks will do nothing other than pop the parameter.
 The above pair of hooks is intended to allow measurement of time spent in each
 phase via the definition of suitable procedures within global context.
 
-The global context must be configured with `enabledebug` set and a `hooks`
-dictionary containing custom procedures related to the hooks, for example:
+The global context must be configured with a `hooks` dictionary containing
+custom procedures related to the hooks, for example:
 
 ```postscript
 currentglobal true setglobal
 /uk.co.terryburton.bwipp.global_ctx <<
-    /enabledebug true
     /hooks <<
         /before {20 string cvs print ( before ) print print ( ) print realtime =}
         /after  {20 string cvs print ( after  ) print print ( ) print realtime =}
@@ -1090,7 +1366,12 @@ create a hooks entries named like `qrcode.before`.
 
 ### Profiling Results
 
-Performance enhancements are welcome, but significant gains are hard won. Large 2D symbols have different bottlenecks: QR Code is mask evaluation bound; Data Matrix, Aztec, and PDF417 are RSEC bound (mitigated by FIFO caches). See encoder source for attempted optimizations.
+Performance enhancements are welcome, but significant gains are hard won.
+Large 2D symbols have different bottlenecks: QR Code, Han Xin and DotCode are
+mask evaluation bound; Data Matrix is RSEC bound (mitigated by FIFO caches).
+Aztec splits roughly evenly between input encoding and RSEC. PDF417 and
+MicroPDF417 are fast enough that no single phase dominates. See encoder
+source for attempted optimizations.
 
 
 ## Testing
@@ -1107,6 +1388,7 @@ all resource tests:
 - `debugIsEqual` - Compare codeword arrays (used with `debugcws` option)
 - `isEqual`      - Compare output arrays (`pixs`, `sbs`)
 - `isError`      - Verify specific error is raised
+- `isErrorInfo`  - Verify specific error is raised with a specific message
 
 To access the intermediate dictionary without rendering, each of the encoders
 support the following option, which requires `enabledontdraw` to be set in
@@ -1226,6 +1508,21 @@ For repetitive tests, use template procedures, for example:
 (INVALID)  /bwipp.encoderBadData  er_tmpl
 ```
 
+The test harness checks the operand and dictionary stacks and the VM
+allocation mode after each test, but cannot see a leaked graphics state. To
+test that an error restores it, set distinct graphics state at two levels and
+check which one survives:
+
+```postscript
+{
+    gsave 1.5 setlinewidth
+    gsave 2 setlinewidth
+    { 0 0 moveto (DATA) (width=0.001) encoder } stopped pop
+    grestore currentlinewidth
+    grestore
+} 1.5 isEqual
+```
+
 
 ### Errors test coverage
 
@@ -1285,7 +1582,8 @@ Outputs:
 - `__pandoc/barcodewriter.pdf` - Complete PDF manual
 - `__pandoc/barcodewriter.html` - Self-contained HTML documentation
 
-The build requires Pandoc, the Haskell runtime and LaTeX.
+The build requires Pandoc 3.x (the LaTeX template targets Pandoc 3.x output),
+the Haskell runtime and LaTeX.
 
 
 ### Wiki Example Images
@@ -1326,7 +1624,8 @@ Both scripts require `build/monolithic/barcode.ps` (run `make` first).
 1. `src/<symbology>.ps.src` - Create the resource file (use existing encoder as template)
 2. `src/uk.co.terryburton.bwipp.upr` - Add entry to the resource index
 3. `tests/ps_tests/<symbology>.ps.test` - Create test file
-4. Verify build: `make build/standalone/<symbology>.ps`
+4. `tests/ps_tests/test.ps` - Register the test file (tests are not discovered automatically)
+5. Verify build: `make build/standalone/<symbology>.ps`
 
 **Wiki content for symbologies** (in `wikidocs/` submodule):
 1. `symbologies/<Symbology-Name>.md` - Create the documentation page
@@ -1334,6 +1633,7 @@ Both scripts require `build/monolithic/barcode.ps` (run `make` first).
 3. `symbologies/Symbologies-Reference.md` - Add entry with thumbnail image(s)
 4. `images/<name>.svg` and `images/<name>.pdf` - Example images (use `scale=1`)
 5. Related symbology pages - Add cross-references if applicable
+6. Option pages that list the symbologies supporting a feature (e.g. `^FNC@` in `options/Input-Processing.md`) - Add the new symbology if applicable
 
 **Wiki content for options** (in `wikidocs/` submodule):
 1. `options/<Option-Name>.md` - Create the documentation page

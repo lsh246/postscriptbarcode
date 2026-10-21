@@ -33,6 +33,7 @@
 ((00)12345678901234567) /bwipp.GS1valueTooShort er_tmpl
 ((00)1234567890123456750) /bwipp.GS1valueTooLong er_tmpl
 ((00)123456789012345670) /bwipp.GS1badChecksum er_tmpl
+{ ((00)123456789012345670) /ai gs1process } [/bwipp.GS1badChecksum (AI 00: Bad checksum: expected 5, not 0)] isErrorInfo
 
 % ... X..20
 ((01)12312312312319(10)) /bwipp.GS1valueTooShort er_tmpl
@@ -214,6 +215,7 @@
 ((253)1234567890128ABCDEFGHIJKLMNOPQ) good_tmpl
 ((253)1234567890128ABCDEFGHIJKLMNOPQR) /bwipp.GS1valueTooLong er_tmpl
 ((253)1234567890120) /bwipp.GS1badChecksum er_tmpl
+{ ((253)1234567890120) /ai gs1process } [/bwipp.GS1badChecksum (AI 253: Bad checksum: expected 8, not 0)] isErrorInfo
 
 % ... N3,iso4217 N..15
 ((415)1231231231232(8020)A(3919)0501) good_tmpl
@@ -1010,6 +1012,24 @@
 ((01)12345678901231(3925)12599(3600)654321) good_tmpl
 ((01)12345678901231(3925)12599(3695)654321) good_tmpl
 
+% Wildcard family exclusion (XXXn) resolved via the AI-prefix index
+((01)12345678901231(3100)123456(3100)123456) good_tmpl                                   % a repeated AI is not exclusive with itself
+((01)12345678901231(3100)123456(3110)123456) good_tmpl                                   % distinct families (310n vs 311n) are not exclusive
+((01)12345678901231(3100)123456(3110)123456(3100)123456(3110)123456) good_tmpl           % two families, each repeated
+((01)12345678901231(3100)123456(3100)123456(3110)123456) good_tmpl                       % a repeat plus a different family
+((01)12345678901231(3100)123456(3101)123456) /bwipp.GS1exclusiveAIs er_tmpl              % two members of one family (310n) are exclusive
+((01)12345678901231(3100)123456(3101)123456(3102)123456) /bwipp.GS1exclusiveAIs er_tmpl  % three members of one family
+((01)12345678901231(3100)123456(3100)123456(3101)123456) /bwipp.GS1exclusiveAIs er_tmpl  % a repeat plus a distinct family member
+
+% Many repeated wildcard-family AIs validate (prefix counts are per distinct AI)
+{
+    /pre (\(01\)12345678901231) def  /seg (\(3100\)123456) def
+    /s pre length seg length 100 mul add string def
+    s 0 pre putinterval
+    0 1 99 { /i exch def s pre length seg length i mul add seg putinterval } for
+    s /ai gs1process pop pop pop null
+} null isEqual
+
 % lintiso5218 (biological sex code)
 ((8018)123123123123123121(7252)0) good_tmpl
 ((8018)123123123123123121(7252)1) good_tmpl
@@ -1047,6 +1067,34 @@
 % Missing close paren in AI
 (\(01) /bwipp.GS1aiMissingCloseParen er_tmpl
 
+% Stray parentheses within a value suggest the escapes
+{ (\(01) /ai gs1process } [/bwipp.GS1aiMissingCloseParen (AIs must end with '\)')] isErrorInfo
+{ (\(10\)AB\(CD) /ai gs1process }
+[/bwipp.GS1aiMissingCloseParen (AIs must end with '\)'; to encode parentheses within an AI value use ^040 and ^041 with the parse option)] isErrorInfo
+{ (\(89\)ABC) /ai gs1process } [/bwipp.GS1unknownAI (AI 89: Unrecognised AI)] isErrorInfo
+{ (\(10\)AB\(C\)D) /ai gs1process }
+[/bwipp.GS1unknownAI (AI C: Unrecognised AI; to encode parentheses within an AI value use ^040 and ^041 with the parse option)] isErrorInfo
+{ (\(10\)AB\(12345\)D) /ai gs1process }
+[/bwipp.GS1unknownAI (AI 12345: Unrecognised AI; to encode parentheses within an AI value use ^040 and ^041 with the parse option)] isErrorInfo
+
+% An unknown AI of two to four digits, or an unclosed one, is likely mistyped, so the escapes are not suggested
+{ (\(01\)09521234543213\(89\)X) /ai gs1process } [/bwipp.GS1unknownAI (AI 89: Unrecognised AI)] isErrorInfo
+{ (\(01\)09521234543213\(10) /ai gs1process } [/bwipp.GS1aiMissingCloseParen (AIs must end with '\)')] isErrorInfo
+
+% A trailing opening parenthesis is not dropped
+{ (\(01\)09521234543213\() /ai gs1process }
+[/bwipp.GS1aiMissingCloseParen (AIs must end with '\)'; to encode parentheses within an AI value use ^040 and ^041 with the parse option)] isErrorInfo
+{ (\(10\)ABC\() (dontdraw) /gs1-128 /uk.co.terryburton.bwipp findresource exec } /bwipp.GS1aiMissingCloseParen isError
+
+% Multi-AI parse preserves AI and value order and pairing
+{ ((01)12312312312319(21)ABC123(8030)1) /ai gs1process pop pop }
+[ (01) (21) (8030) ] isEqual
+{ ((01)12312312312319(21)ABC123(8030)1) /ai gs1process pop exch pop }
+[ (12312312312319) (ABC123) (1) ] isEqual
+
 % Requisite linting disabled
 /lintreqs false def
 ((02)12345678901231) good_tmpl
+
+% No AIs
+(\() /bwipp.GS1noAIs er_tmpl

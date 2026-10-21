@@ -41,9 +41,10 @@
 currentglobal
 true setglobal
 /setpacking where {pop currentpacking true setpacking} if
-4 dict
+5 dict
 dup /raiseerror dup /uk.co.terryburton.bwipp findresource put
 dup /processoptions dup /uk.co.terryburton.bwipp findresource put
+dup /render dup /uk.co.terryburton.bwipp findresource put
 dup /renlinear dup /uk.co.terryburton.bwipp findresource put
 dup /interleaved2of5 dup /uk.co.terryburton.bwipp findresource put
 begin
@@ -60,7 +61,8 @@ begin
     /text1yoffset -7.0 def
     /height -1.0 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /barcode exch def
 
     /_render
@@ -91,9 +93,15 @@ begin
     /checksum 10 checksum 10 mod sub 10 mod def
     barcode length 14 eq {
         barcode 13 get checksum 48 add ne {
-            /bwipp.leitcodeBadCheckDigit (Incorrect Deutsche Post Leitcode check digit provided) //raiseerror exec
+            /bwipp.leitcodeBadCheckDigit
+            [ (Incorrect Deutsche Post Leitcode check digit provided: expected ) checksum 20 string cvs (, not ) barcode 13 1 getinterval ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            //raiseerror exec
         } if
-    } if
+    } {
+        /checkdigit 1 string dup 0 checksum 48 add put /report //render exec  % Added to a short input
+    } ifelse
     14 string
     dup 0 barcode putinterval
     dup 13 checksum 48 add put
@@ -113,6 +121,7 @@ begin
     % Get the result of encoding with interleaved2of5
     %
     options (includecheck) false put
+    options (validatecheck) false put
 
     /uk.co.terryburton.bwipp._dontdraw true def
     barcode options //interleaved2of5 exec /args exch def
@@ -130,7 +139,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/leitcode dup load /uk.co.terryburton.bwipp defineresource pop
+/leitcode dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

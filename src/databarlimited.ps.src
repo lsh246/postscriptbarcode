@@ -104,7 +104,7 @@ begin
 
 /databarlimited {
 
-    64 dict begin
+    67 dict begin
     {
 
     /dontdraw false def
@@ -123,7 +123,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -170,9 +171,15 @@ begin
     /checksum 10 checksum 10 mod sub 10 mod def
     barcode length 18 eq {
         barcode 17 get checksum 48 add ne {
-            /bwipp.databarlimitedBadCheckDigit (Incorrect GS1 DataBar Limited check digit provided) //raiseerror exec
+            /bwipp.databarlimitedBadCheckDigit
+            [ (Incorrect GS1 DataBar Limited check digit provided: expected ) checksum 20 string cvs (, not ) barcode 17 1 getinterval ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            //raiseerror exec
         } if
-    } if
+    } {
+        /checkdigit 1 string dup 0 checksum 48 add put /report //render exec  % Added to a short input
+    } ifelse
     18 string
     dup 0 barcode putinterval
     dup 17 checksum 48 add put
@@ -349,7 +356,7 @@ begin
         1 1 5 0                        % right guard (space + bar + 5-module space) + 0-width placeholder so renlinear processes the trailing space
     ] def
 
-    /height /resolve_height //render exec dup -1 eq { pop 10.0 72 div } if def
+    /resolve_height //render exec dup -1 eq { pop 10.0 72 div } if /height exch def
 
     <<
     /ren /renlinear
@@ -377,7 +384,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/databarlimited dup load /uk.co.terryburton.bwipp defineresource pop
+/databarlimited dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

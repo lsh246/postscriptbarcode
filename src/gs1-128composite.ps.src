@@ -52,7 +52,7 @@ dup /renmatrix dup /uk.co.terryburton.bwipp findresource put
 begin
 /gs1-128composite {
 
-    32 dict begin
+    56 dict begin
     {
 
     /dontdraw false def
@@ -72,7 +72,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -107,7 +108,7 @@ begin
     options (xnom) xnom put
     options (xmin) xmin put
     options (xmax) xmax put
-    options (hnom) hnom put
+    options (hnom) hnom dup -1 ne { mag mul } if put  % Magnified, since mag is not passed on
     options (modunit) modunit put
 
     options (inkspreadv) 0.0 put
@@ -126,7 +127,8 @@ begin
     %
     options (linkagea) true put
     /uk.co.terryburton.bwipp._dontdraw true def
-    linear << options {} forall >> //gs1-128 exec
+    /uk.co.terryburton.bwipp._nested true def
+    linear options //gs1-128 exec
     (sbs) get 0 exch {add} forall /linwidth exch def
 
     %
@@ -148,7 +150,7 @@ begin
         options (linkagea) false put
         options (linkagec) true put
     } ifelse
-    linear << options {} forall >> //gs1-128 exec
+    linear options //gs1-128 exec
     dup (sbs) get /linsbs exch def
     dup (bhs) get 0 get 72 mul /linheight exch def
     /linsym exch def
@@ -172,7 +174,7 @@ begin
     } ifelse
 
     /ccpixs compsym /pixs get def
-    /ccrowmult compsym /rowmult get def
+    /ccrowheights compsym /rowheights get def
     /ccpixx compsym /pixx get def
 
     /linpixs [
@@ -204,8 +206,8 @@ begin
     /text1xalign linsym /text1xalign 2 copy known { get } { pop pop (unset) } ifelse def
     /text1yalign linsym /text1yalign 2 copy known { get } { pop pop (unset) } ifelse def
 
-    /linheight linheight cvi def
-    /ccrows ccrowmult length def
+    /linheight linheight 1000 mul round 1000 div ceiling cvi def  % At least the height of the linear component
+    /ccrows ccrowheights length def
     /pixs [
         0 ccpixx ccpixs length 1 sub {
             /i exch def
@@ -214,10 +216,10 @@ begin
         linlpad aload pop sep aload pop linrpad aload pop
         linlpad aload pop linpixs aload pop linrpad aload pop
     ] def
-    /rowmult [ ccrowmult aload pop 1 linheight ] def
+    /rowheights [ ccrowheights aload pop 1 linheight ] def
 
     /pixx cclpad length ccpixx add ccrpad length add def
-    /pixy 0 rowmult {add} forall def
+    /pixy 0 rowheights {add} forall def
 
     /ccqz linktype (a) eq { 1 } { 2 } ifelse def
     /borderleft
@@ -236,12 +238,25 @@ begin
     % Height is already applied to the linear bars via bhs; don't let renmatrix rescale
     options /height undef
 
+
+    %
+    % Centre the text of the linear component, since the renderer centres aligned text across
+    % the whole symbol
+    %
+    options (textxoffset) known {
+        options (text1xoffset) known not { options (text1xoffset) options (textxoffset) get put } if
+        options (textxoffset) undef
+    } if
+    options (text1xoffset) 2 copy known { get } { pop pop 0.0 } ifelse
+    dup type /stringtype eq { dup {cvr} stopped { pop false } { exch pop true } ifelse } { true } ifelse
+    { linlpad length linpixs length 2 div add pixx 2 div sub add options (text1xoffset) 3 -1 roll put } { pop } ifelse
+
     <<
     /ren /renmatrix
     /pixs pixs
     /pixx pixx
     /pixy pixy
-    /rowmult rowmult
+    /rowheights rowheights
     /height pixy 72 div
     /width pixx 72 div
     /borderleft borderleft
@@ -268,7 +283,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/gs1-128composite dup load /uk.co.terryburton.bwipp defineresource pop
+/gs1-128composite dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

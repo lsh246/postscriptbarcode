@@ -55,7 +55,7 @@ begin
 
 /databarexpandedstackedcomposite {
 
-    32 dict begin
+    50 dict begin
     {
 
     /dontdraw false def
@@ -75,7 +75,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -110,7 +111,7 @@ begin
     options (xnom) xnom put
     options (xmin) xmin put
     options (xmax) xmax put
-    options (hnom) hnom put
+    options (hnom) hnom dup -1 ne { mag mul } if put  % Magnified, since mag is not passed on
     options (modunit) modunit put
 
     options (lintype) (databarexpandedstacked) put
@@ -130,12 +131,13 @@ begin
     % Generate metrics for the linear part
     %
     /uk.co.terryburton.bwipp._dontdraw true def
+    /uk.co.terryburton.bwipp._nested true def
     linear options //databarexpandedstacked exec
     dup (pixs) get 0 2 index (pixx) get getinterval /bot exch def
     dup (pixy) get /linheight exch def
     /linsym exch def
     /linpixs linsym /pixs get def
-    /linrowmult linsym /rowmult get def
+    /linrowheights linsym /rowheights get def
 
     %
     % Plot the separator
@@ -172,21 +174,24 @@ begin
     options (propspec) undef
     comp options //gs1-cc exec /compsym exch def
     /ccpixs compsym /pixs get def
-    /ccrowmult compsym /rowmult get def
+    /ccrowheights compsym /rowheights get def
     /ccpixx compsym /pixx get def
 
     /pixx sep length def
-    /cclpad [ pixx ccpixx sub 1 add 2 idiv {0} repeat ] def  % Add 1 to allow for odd difference
-    /ccrpad [ pixx ccpixx sub 2 idiv {0} repeat ] def
-    /ccrows ccrowmult length def
+    ccpixx 2 add pixx gt {
+        /bwipp.databarexpandedstackedcompositeTooWide (The composite component is wider than the rows of the linear component) //raiseerror exec
+    } if
+    /cclpad [ 0 0 ] def  % First bar of the composite over the first space of the first symbol character
+    /ccrpad [ pixx ccpixx sub 2 sub {0} repeat ] def
+    /ccrows ccrowheights length def
     /pixs [
-        0 ccpixx ccpixs length 1 sub {  % Centre align composite
+        0 ccpixx ccpixs length 1 sub {
             /i exch def
             cclpad aload pop ccpixs i ccpixx getinterval aload pop ccrpad aload pop
         } for
         sep aload pop linpixs aload pop
     ] def
-    /rowmult [ ccrowmult aload pop 1 linrowmult aload pop ] def
+    /rowheights [ ccrowheights aload pop 1 linrowheights aload pop ] def
 
     /txt [
         linsym /txt 2 copy known { get {
@@ -196,7 +201,7 @@ begin
     /text1xalign linsym /text1xalign 2 copy known { get } { pop pop (unset) } ifelse def
     /text1yalign linsym /text1yalign 2 copy known { get } { pop pop (unset) } ifelse def
 
-    /pixy 0 rowmult {add} forall def
+    /pixy 0 rowheights {add} forall def
 
     % Quiet zone borders: T=2D, L/R=max(1D,2D), B=1D
     /borderleft
@@ -220,7 +225,7 @@ begin
     /pixs pixs
     /pixx pixx
     /pixy pixy
-    /rowmult rowmult
+    /rowheights rowheights
     /height pixy 72 div
     /width pixx 72 div
     /borderleft borderleft
@@ -247,7 +252,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/databarexpandedstackedcomposite dup load /uk.co.terryburton.bwipp defineresource pop
+/databarexpandedstackedcomposite dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

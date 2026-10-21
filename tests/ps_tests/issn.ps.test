@@ -65,3 +65,11 @@
 
 % Smoke test: extratextcolor renders without error
 { 0 0 moveto (0311-175X 00 17) (includetext extratextcolor=FF0000) issn true } true isEqual
+
+
+%
+% Check digit: the digit expected in the error, and the digit added to a short input
+%
+{ (0311-1754) (dontdraw) issn } [/bwipp.issnBadCheckDigit (Incorrect ISSN check digit provided: expected X, not 4)] isErrorInfo
+{ 10 dict begin /uk.co.terryburton.bwipp.report 1 dict def (0311-175) (dontdraw) issn pop uk.co.terryburton.bwipp.report /checkdigit get end } (X) isEqual
+{ 10 dict begin /uk.co.terryburton.bwipp.report 1 dict def (0311-175X) (dontdraw) issn pop uk.co.terryburton.bwipp.report /checkdigit known end } false isEqual

@@ -64,7 +64,7 @@ begin
 /dotcode.tma -21 def  /dotcode.tmb -22 def  /dotcode.tmc -23 def  /dotcode.tms -24 def
 /dotcode.fn1 -25 def  /dotcode.fn2 -26 def  /dotcode.fn3 -27 def  /dotcode.crl -28 def
 /dotcode.aim -29 def  /dotcode.m05 -30 def  /dotcode.m06 -31 def  /dotcode.m12 -32 def
-/dotcode.mac -33 def
+/dotcode.mac -33 def  /dotcode.fna -34 def  % FNC1 in second position, after an AIM application indicator
 
 /laa //dotcode.laa def  /lab //dotcode.lab def  /lac //dotcode.lac def  /bin //dotcode.bin def
 /sfa //dotcode.sfa def  /sfb //dotcode.sfb def  /sb2 //dotcode.sb2 def  /sb3 //dotcode.sb3 def
@@ -218,10 +218,10 @@ begin
         } for
         pop  % i
     } for
-    % Flip to standard g(x) form: drop the leading 1 and reverse coeffs[1..NC]
-    % so the constant term ends up at index 0.
-    NC -1 1 { coeffs exch get } for
-    NC array astore
+    % Drop the leading 1, delivering the coefficients reversed as rsecprime
+    % requires
+    1 1 NC { coeffs exch get } for
+    NC array astore readonly
 } bind def
 
 %
@@ -247,9 +247,67 @@ begin
     //dotcode.coeffscache /fetch get exec
 } bind def
 
+%
+% Generate the ECC codewords of the mask components for a given data capacity.
+% Reed-Solomon codes are linear over GF(113), so the ECC of a masked message
+% is the ECC of the unmasked message plus the ECC of the mask codeword and of
+% the mask ramp, scaled by the mask parameters. Both component vectors depend
+% only on the symbol geometry, which is fully derived from the data capacity.
+%
+/dotcode.genmaskecc {
+    16 dict begin
+    /nd exch def
+    /nc nd 2 idiv 3 add def
+    /nw nd nc add def
+    /step nw 112 idiv 1 add def
+    /e0vals nc array def
+    /rampvals nc array def
+    /k 0 def
+    0 1 step 1 sub {
+        /start exch def
+        /ND nd 1 add start sub step add 1 sub step idiv def
+        /NW nw 1 add start sub step add 1 sub step idiv def
+        /NC NW ND sub def
+        /coeffs NC //dotcode.coeffscachefetch exec def
+        /lfsr NC array def
+        {step mul start add 0 eq {1} {0} ifelse} ND coeffs lfsr 113 //rsecprime exec
+        /lfsrramp NC array def
+        {step mul start add dup 2 lt {pop 0} {1 sub 113 mod} ifelse} ND coeffs lfsrramp 113 //rsecprime exec
+        0 1 NC 1 sub {
+            /j exch def
+            e0vals   k j add lfsr     j get put
+            rampvals k j add lfsrramp j get put
+        } for
+        /k k NC add def
+    } for
+    [ e0vals readonly rampvals readonly ] readonly
+    end
+} bind def
+
+%
+% FIFO cache for mask component ECC codewords
+%
+/dotcode.maskecccachemax 10 def       % Override with global_ctx.dotcode.maskecccachemax
+/dotcode.maskecccachelimit 10000 def  % Override with global_ctx.dotcode.maskecccachelimit
+/uk.co.terryburton.bwipp.global_ctx dup where {
+    exch get
+    dup /dotcode.maskecccachemax 2 copy known {get /dotcode.maskecccachemax exch def} {pop pop} ifelse
+    /dotcode.maskecccachelimit 2 copy known {get /dotcode.maskecccachelimit exch def} {pop pop} ifelse
+} {pop} ifelse
+
+/dotcode.maskecccache dotcode.maskecccachemax dotcode.maskecccachelimit //fifocache exec def
+
+/dotcode.maskecccachefetch {
+    /nd exch def
+    nd
+    { nd //dotcode.genmaskecc exec }
+    { aload pop length exch length add }
+    //dotcode.maskecccache /fetch get exec
+} bind def
+
 /dotcode {
 
-    128 dict begin
+    178 dict begin
     {
 
     (input.processoptions) //dotcode.before exec
@@ -260,7 +318,9 @@ begin
     /ratio -1.0 def
     /parse false def
     /parsefnc false def
-    /raw false def
+    /readerinit false def
+    /sampos -1 def
+    /samtotal -1 def
     /fast false def
     /mask -1 def
     /strictspec false def
@@ -273,12 +333,13 @@ begin
     /xmin -1.0 def
     /xmax -1.0 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
 
-    barcode length 4000 gt {
+    barcode length 20000 gt {  % Capacity within implementation limits, entered as ^NNN escapes
         /bwipp.dotcodeinputTooLong (The input data is too long) //raiseerror exec
     } if
 
@@ -290,6 +351,15 @@ begin
     /modunit 2 def
     /uk.co.terryburton.bwipp.global_ctx dup where {
         exch get /default_modunit 2 copy known {get /modunit exch def} {pop pop} ifelse
+    } {pop} ifelse
+
+    % Limits on the size of a symbol, which the specification leaves to applications
+    /maxrows 200 def
+    /maxcols 200 def
+    /uk.co.terryburton.bwipp.global_ctx dup where {
+        exch get
+        dup /dotcode.maxrows 2 copy known {get /maxrows exch def} {pop pop} ifelse
+        /dotcode.maxcols 2 copy known {get /maxcols exch def} {pop pop} ifelse
     } {pop} ifelse
 
     %
@@ -305,14 +375,22 @@ begin
     (input.validate) //dotcode.before exec
 
     rows -1 ne {
-        rows 5 lt {
-            /bwipp.dotcodeBadRows (There must be at least 5 rows) //raiseerror exec
+        rows 5 lt rows maxrows gt or {
+            /bwipp.dotcodeBadRows
+            [ (Rows must be from 5 to ) maxrows 20 string cvs ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            //raiseerror exec
         } if
     } if
 
     columns -1 ne {
-        columns 5 lt {
-            /bwipp.dotcodeBadColumns (There must be at least 5 columns) //raiseerror exec
+        columns 5 lt columns maxcols gt or {
+            /bwipp.dotcodeBadColumns
+            [ (Columns must be from 5 to ) maxcols 20 string cvs ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            //raiseerror exec
         } if
     } if
 
@@ -327,14 +405,29 @@ begin
         /ratio 3 2 div def
     } if
     ratio -1 ne {
-        ratio 0 le {
-            /bwipp.dotcodeRatio (The ratio must be greater than 0) //raiseerror exec
+        % Aspect ratios beyond 40:1 are unrepresentable within the default
+        % limits of 5 to 200 rows and columns
+        ratio 0.025 lt ratio 40 gt or {
+            /bwipp.dotcodeRatio (The ratio must be from 0.025 to 40) //raiseerror exec
         } if
     } if
 
     mask -1 ne {
         mask 0 lt mask 3 gt or {
             /bwipp.dotcodeBadMask (Valid mask values are 0 to 3) //raiseerror exec
+        } if
+    } if
+
+    /structapp sampos -1 ne samtotal -1 ne or def
+    structapp {
+        sampos -1 eq samtotal -1 eq or {
+            /bwipp.dotcodeSAMincomplete (Structured Append requires sampos and samtotal) //raiseerror exec
+        } if
+        samtotal 2 lt samtotal 35 gt or {
+            /bwipp.dotcodeBadSAMtotal (The samtotal must be from 2 to 35) //raiseerror exec
+        } if
+        sampos 1 lt sampos samtotal gt or {
+            /bwipp.dotcodeBadSAMpos (The sampos must be from 1 to samtotal) //raiseerror exec
         } if
     } if
 
@@ -350,11 +443,77 @@ begin
         /parsefnc parsefnc
         /eci true
         (FNC1) //dotcode.fn1
-        % (FNC2) fn2  %  Use ^ECInnnnnn for ECI; Structured append not supported
+        % (FNC2) fn2  %  Use ^ECInnnnnn for ECI and sampos/samtotal for Structured Append
         (FNC3) //dotcode.fn3
+        (FNC@) //dotcode.fna
     >> def
     barcode fncvals //parseinput exec /msg exch def
     /msglen msg length def
+
+    %
+    % Reader initialisation is FNC3 in the first position. Readers do not transmit the data of the
+    % first segment, so FNC1 in first or second position would declare a format that is never received
+    %
+    readerinit {
+        msglen 0 gt { msg 0 get dup //dotcode.fn1 eq exch //dotcode.fna eq or } { false } ifelse {
+            /bwipp.dotcodeReaderinitFNC1 (Reader initialisation is not available with FNC1 in first or second position) //raiseerror exec
+        } if
+        /msg msglen 1 add array dup 0 //dotcode.fn3 put dup 1 msg putinterval def
+        /msglen msg length def
+    } if
+
+    %
+    % Message segments begin at the start of the data and after each FNC3 within the data. A
+    % segment may begin with FNC1 in first position, after any ECIs, or declare FNC1 in second
+    % position, which follows an AIM application indicator of one letter or two digits. ECIs
+    % are not available with either.
+    %
+    /fnc1secondat 4 dict def
+    /fnc1firstorsecond false def
+    parsefnc {  % Function characters only come from parsefnc
+        0 1 msglen 1 sub {
+            /i exch def
+            /atsegstart i 0 eq { true } { msg i 1 sub get //dotcode.fn3 eq i 1 gt and } ifelse def
+            atsegstart {
+                i 1 msglen 1 sub {  % Skip leading ECIs
+                    msg exch get dup -1000000 gt {
+                        //dotcode.fn1 eq { /fnc1firstorsecond true def } if
+                        exit
+                    } if
+                    pop
+                } for
+            } if
+            msg i get //dotcode.fna eq {
+                atsegstart not {
+                    /bwipp.dotcodeFNC1secondNotFirst (FNC1 in second position must be declared at the start of the data or of a message segment) //raiseerror exec
+                } if
+                msg i msg i 1 add get put
+                msg i 1 add get dup 48 ge exch 57 le and {
+                    msg i 1 add msg i 2 add get put
+                    msg i 2 add //dotcode.fn1 put
+                } {
+                    msg i 1 add //dotcode.fn1 put
+                } ifelse
+                fnc1secondat i true put
+                /fnc1firstorsecond true def
+            } if
+        } for
+    } if
+    fnc1firstorsecond {
+        msg {
+            -1000000 le {
+                /bwipp.dotcodeECIwithFNC1 (ECIs are not available with FNC1 in first or second position) //raiseerror exec
+            } if
+        } forall
+    } if
+
+    structapp {
+        msg {
+            //dotcode.fn3 eq {
+                /bwipp.dotcodeSAMfnc3 (Structured Append is not available with reader initialisation or symbol separation) //raiseerror exec
+            } if
+        } forall
+    } if
 
     %
     % Special FNC2 semantics: Expand ECI characters into ^FNC2nnnnnn
@@ -375,6 +534,14 @@ begin
     } for
     /msg msgtmp def
     /msglen msg length def
+
+    %
+    % Structured Append trailer: the position and total as 1 to 9 then A to Z, then a final FNC2
+    %
+    structapp {
+        /msg [ msg aload pop sampos samtotal 2 { dup 9 gt {55} {48} ifelse add exch } repeat //dotcode.fn2 ] def
+        /msglen msg length def
+    } if
 
     (input.preprocess) //dotcode.after exec
 
@@ -567,8 +734,8 @@ begin
             } if
             % Special treatment of FNC1 in First for Dotcode
             i segstart eq {
-                % Encode an FNC1 if two digits start a segment
-                nDigits i get 2 ge {
+                % Encode an FNC1 if two digits start a segment, except an AIM application indicator
+                nDigits i get 2 ge fnc1secondat i known not and {
                     [ Cvals //dotcode.fn1 get ] addtocws
                 } if
                 % Skip an FNC1 if followed by two digits at start of segment
@@ -893,13 +1060,35 @@ begin
     /nd cws length def
     /minarea nd 3 add nd 2 idiv add 9 mul 2 add 2 mul def
     ratio -1 ne {        % Fixed ratio
-        /hgt minarea ratio div sqrt def
-        /wid minarea ratio mul sqrt def
-        /h hgt cvi def  /w wid cvi def
+        % The ratio is quantised to the rational rn/rd so that the symbol
+        % shape is determined in integer arithmetic, independent of the
+        % interpreter's real number precision; 1/240 resolution is finer than
+        % the aspect granularity of a symbol within the size limits
+        /rn ratio 240 mul round cvi def
+        /rd 240 def
+        % h and w are the integer square roots of minarea/ratio and
+        % minarea*ratio; sqrt provides an estimate that is corrected in
+        % integer arithmetic
+        /hsq minarea rd mul rn idiv def
+        /wsq minarea rd idiv rn mul minarea rd mod rn mul rd idiv add def  % Within 32-bit integers
+        /h hsq sqrt cvi def
+        h 1 add dup mul hsq le {/h h 1 add def} if
+        h dup mul hsq gt {/h h 1 sub def} if
+        /w wsq sqrt cvi def
+        w 1 add dup mul wsq le {/w w 1 add def} if
+        w dup mul wsq gt {/w w 1 sub def} if
+        % Extreme ratios can undershoot the minimum dimension; clamp and
+        % rebalance the other dimension, as in the fixed-dimension branches
+        h 5 lt { /h 5 def /w minarea h add 1 sub h idiv dup h add 2 mod 0 eq {1 add} if def } if
+        w 5 lt { /w 5 def /h minarea w add 1 sub w idiv dup w add 2 mod 0 eq {1 add} if def } if
         h w add 2 mod 1 eq {
             h w mul minarea lt {/h h 1 add def  /w w 1 add def} if
         } {
-            hgt w mul wid h mul lt {
+            % Grow the dimension with the greater relative shortfall,
+            % w/wid < h/hgt reducing to w*rd < h*rn; a tie is broken
+            % towards the closer resulting aspect ratio by growing the
+            % larger dimension
+            w rd mul h rn mul 2 copy eq { pop pop w h gt } { lt } ifelse {
                 /w w 1 add def
                 h w mul minarea lt {
                     /w w 1 sub def  /h h 1 add def
@@ -913,6 +1102,10 @@ begin
                 } if
             } ifelse
         } ifelse
+        % A dimension beyond its limit is held at the limit and the other
+        % rebalanced, as for the minimum dimension
+        w maxcols gt { /w maxcols def /h minarea w add 1 sub w idiv dup w add 2 mod 0 eq {1 add} if def } if
+        h maxrows gt { /h maxrows def /w minarea h add 1 sub h idiv dup h add 2 mod 0 eq {1 add} if def } if
         /rows h def  /columns w def
     } {
         columns -1 eq {  % Fixed height
@@ -924,6 +1117,13 @@ begin
             rows 5 lt { /rows 5 columns 2 mod add def } if
         } if
     } ifelse
+    rows maxrows gt columns maxcols gt or {
+        /bwipp.dotcodeTooLong
+        [ (The symbol would exceed ) maxrows 20 string cvs ( rows or ) maxcols 20 string cvs ( columns) ]
+        dup 0 exch {length add} forall string
+        exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+        //raiseerror exec
+    } if
 
     %
     % Extend the codewords with padding
@@ -999,6 +1199,58 @@ begin
         outline exch aload pop dmv 1 put
     } forall
 
+    %
+    % Fixed per-geometry aids for scoring each symbol together with its
+    % variant that has the six edge dots forcibly lit: the dots falling on
+    % each scanned side (two per side), the interior columns and rows
+    % containing a dot, and the padded void-scan positions whose
+    % neighbourhood contains a dot
+    %
+    /sidedots [
+        [ sixedges { aload pop /sy exch def /sx exch def sy 0 eq             { [ sx  sx sy dmv ] } if } forall ]
+        [ sixedges { aload pop /sy exch def /sx exch def sy rows 1 sub eq    { [ sx  sx sy dmv ] } if } forall ]
+        [ sixedges { aload pop /sy exch def /sx exch def sx 0 eq             { [ sy  sx sy dmv ] } if } forall ]
+        [ sixedges { aload pop /sy exch def /sx exch def sx columns 1 sub eq { [ sy  sx sy dmv ] } if } forall ]
+    ] def
+    /evalsides [
+        [ /x 0 sidedots 0 get ]  % Top
+        [ /x 1 sidedots 1 get ]  % Bottom
+        [ /y 0 sidedots 2 get ]  % Left
+        [ /y 1 sidedots 3 get ]  % Right
+    ] def
+    /litpencols [ sixedges { 0 get dup 1 ge 1 index columns 2 sub le and not {pop} if } forall ] def
+    /litpc0 litpencols 0 get def
+    /litpc1 litpencols dup length 1 sub get def
+    /litpenrows [ sixedges { 1 get dup 1 ge 1 index rows 2 sub le and not {pop} if } forall ] def
+    /litpr0 litpenrows 0 get def
+    /litpr1 litpenrows dup length 1 sub get def
+    /pcols columns 4 add def
+
+    % The symbol padded twice on all sides for the scans, its padding light; each evaluation copies in the rows
+    rows 4 add pcols mul { array } stopped {
+        pop /bwipp.dotcodeSymbolTooLarge (The resulting symbol exceeds the implementation maximum array size) //raiseerror exec
+    } if /symp exch def
+    0 1 symp length 1 sub { symp exch 0 put } for
+    /litsetposs [ sixedges { aload pop 2 add pcols mul exch 2 add add } forall ] def
+    /voidoffs [ 0  2  -2  pcols dup add  pcols dup add neg
+                pcols 1 add  pcols 1 sub  pcols 1 add neg  pcols 1 sub neg ] def
+    /voidposs 54 array def
+    /nvoid 0 def
+    litsetposs {
+        voidoffs {
+            1 index add /vq exch def
+            vq pcols mod dup 2 ge exch pcols 3 sub le and
+            vq pcols idiv dup 2 ge exch rows 1 add le and
+            and {  % Within the void scan window
+                /seenq false def
+                0 1 nvoid 1 sub { voidposs exch get vq eq { /seenq true def } if } for
+                seenq not { voidposs nvoid vq put /nvoid nvoid 1 add def } if
+            } if
+        } forall
+        pop
+    } forall
+    /voidposs voidposs 0 nvoid getinterval def
+
     /clearcol {
         /x exch def
         true
@@ -1015,18 +1267,40 @@ begin
         } for
     } def
 
+    /voidat {  % Whether a padded void-scan position counts as a void or an isolated dot
+        /vi exch def
+        1 {  % Common exit
+            symp vi pcols sub 1 sub get 1 eq {false exit} if
+            symp vi pcols sub 1 add get 1 eq {false exit} if
+            symp vi pcols add 1 sub get 1 eq {false exit} if
+            symp vi pcols add 1 add get 1 eq {false exit} if
+            symp vi get 0 eq {true exit} if
+            symp vi 2 sub get 1 eq {false exit} if
+            symp vi 2 add get 1 eq {false exit} if
+            symp vi pcols dup add sub get 1 eq {false exit} if
+            symp vi pcols dup add add get 1 eq {false exit} if
+            true
+        } repeat
+    } def
+
     %
-    % Evaluate the symbol
+    % Evaluate the symbol, returning its score together with the score of
+    % its variant that has the six edge dots forcibly lit. The variant
+    % differs only at those dots, so its score is derived from the same
+    % traversal by adjusting each tally where the dots contribute
     %
     /evalsymbol {
         /sym exch def
 
         %
-        % Identify the worst side
+        % Identify the worst side; the dots lie on the scanned sides so the
+        % lit tallies extend each side's count and span. Every side gains
+        % two dots, hence the lit variant never has an unlit edge
         %
         /worst 9999999 def
-        [ [ /x 0 ] [ /x 1 ] [ /y 0 ] [ /y 1 ] ] {  % Top Bottom Left Right
-            aload pop  /fl exch def  /dir exch def
+        /litworst 9999999 def
+        evalsides {  % Top Bottom Left Right
+            aload pop  /dots exch def  /fl exch def  /dir exch def
             /sum 0 def  /first -1 def  /last -1 def
             0 1 dir /x eq {columns} {rows} ifelse 1 sub {
                 dir exch def
@@ -1040,65 +1314,103 @@ begin
                     /sum sum 1 add def
                 } if
             } for
+            /lsum sum def  /lfirst first def  /llast last def
+            dots {
+                aload pop sym exch get 0 eq {
+                    /spos exch def
+                    /lsum lsum 1 add def
+                    lfirst -1 eq lfirst spos gt or {/lfirst spos def} if
+                    llast spos lt {/llast spos def} if
+                } {pop} ifelse
+            } forall
             sum last add first sub
             dir /x eq {rows} {columns} ifelse mul
             dup worst lt {/worst exch def} {pop} ifelse
+            lsum llast add lfirst sub
+            dir /x eq {rows} {columns} ifelse mul
+            dup litworst lt {/litworst exch def} {pop} ifelse
         } forall
 
         /pen 0 def
+        /litpen 0 def
 
         %
         % Check for groups of blank columns unless data is encoded vertically
         % in a symbol of sufficient height to overcome up to six consecutive 0s
-        % in two neighbouring 5 of 9 dot patterns
+        % in two neighbouring 5 of 9 dot patterns. A forcibly lit dot breaks
+        % the lit variant's group at its column
         %
         rows 2 mod 1 eq rows 12 le or {
             /sum 0 def  /p 0 def
-            1 1 columns 2 sub {
-                clearcol {
+            /lsum 0 def  /lp 0 def
+            1 1 columns 2 sub {  % cx kept on stack
+                dup clearcol {
                     /sum sum 1 add def
                     /p sum 1 eq {rows} {p rows mul} ifelse def
+                    dup litpc0 eq exch litpc1 eq or {
+                        /lsum 0 def
+                        /litpen litpen lp add def
+                        /lp 0 def
+                    } {
+                        /lsum lsum 1 add def
+                        /lp lsum 1 eq {rows} {lp rows mul} ifelse def
+                    } ifelse
                 } {
+                    pop
                     /sum 0 def
                     /pen pen p add def
                     /p 0 def
+                    /lsum 0 def
+                    /litpen litpen lp add def
+                    /lp 0 def
                 } ifelse
             } for
             /pen pen p add def
+            /litpen litpen lp add def
         } if
 
         %
         % Check for groups of blank rows unless data is encoded horizontally
         % in a symbol of sufficient width to overcome up to six consecutive 0s
-        % in two neighbouring 5 of 9 dot patterns
+        % in two neighbouring 5 of 9 dot patterns. A forcibly lit dot breaks
+        % the lit variant's group at its row
         %
         rows 2 mod 0 eq columns 12 le or {
             /sum 0 def  /p 0 def
-            1 1 rows 2 sub {
-                clearrow {
+            /lsum 0 def  /lp 0 def
+            1 1 rows 2 sub {  % cy kept on stack
+                dup clearrow {
                     /sum sum 1 add def
                     /p sum 1 eq {columns} {p columns mul} ifelse def
+                    dup litpr0 eq exch litpr1 eq or {
+                        /lsum 0 def
+                        /litpen litpen lp add def
+                        /lp 0 def
+                    } {
+                        /lsum lsum 1 add def
+                        /lp lsum 1 eq {columns} {lp columns mul} ifelse def
+                    } ifelse
                 } {
+                    pop
                     /sum 0 def
                     /pen pen p add def
                     /p 0 def
+                    /lsum 0 def
+                    /litpen litpen lp add def
+                    /lp 0 def
                 } ifelse
             } for
             /pen pen p add def
+            /litpen litpen lp add def
         } if
 
         %
-        % Pad twice on all sides
+        % Copy the rows into the padded symbol
         %
-        /symp [
-            columns 4 add 2 mul {0} repeat
-            0 columns sym length 1 sub {
-                0 exch 0 exch
-                sym exch columns getinterval aload pop
-                0 0
-            } for
-            columns 4 add 2 mul {0} repeat
-        ] def
+        0 1 rows 1 sub {
+            dup 2 add pcols mul 2 add exch columns mul  % dst src
+            symp 3 1 roll sym exch columns getinterval putinterval
+        } for
 
         %
         % Count voids and isolated dots
@@ -1127,11 +1439,22 @@ begin
         /columns columns 4 sub def
         /rows    rows    4 sub def
 
+        %
+        % Only positions whose neighbourhood contains an edge dot can count
+        % differently in the lit variant, so rescore just those positions
+        % before and after lighting the dots in the padded copy
+        %
+        /litsum sum def
+        voidposs { voidat {/litsum litsum 1 sub def} if } forall
+        litsetposs { symp exch 1 put } forall
+        voidposs { voidat {/litsum litsum 1 add def} if } forall
+
         worst 0 eq {  % Fixed penalty to disqualify a symbol with an unlit edge
             -99999
         } {
             worst sum sum mul sub pen sub
         } ifelse
+        litworst litsum litsum mul sub litpen sub
 
     } def
 
@@ -1139,7 +1462,8 @@ begin
     /offset {step mul start add} def
 
     %
-    % Evaluate the symbols in the following order:
+    % Each evaluation scores a symbol m and its lit-edge variant m' in a
+    % single pass. Selection order:
     % fast mode: m3 -> m3' -> m2 -> m2' -> m1 -> m1' -> m0 -> m0'
     % dflt mode: (m0 m1 m2 m3) -> (m0' m1' m2' m3')
     % -> : Test if we have met the HxW/2 threshold
@@ -1152,47 +1476,108 @@ begin
     } {
         fast { [ 2#11 2#10 2#01 2#00 ] } { [ 2#00 2#01 2#10 2#11 ] } ifelse
     } ifelse def
-    /litmasks 4 array def
+    /masksyms 4 array def
+    /litscores 4 array def
+
+    %
+    % The walk visits vacant positions in an order that is independent of the
+    % mask, so resolve the position sequence once and share it between masks
+    %
+    (matrix.layout.walk) //dotcode.before exec
+    /dataposs ndots 6 sub array def
+    /scratch outline dup length array copy def
+    /posx 0 def
+    /posy rows 2 mod 0 eq {0} {rows 1 sub} ifelse def
+    0 1 dataposs length 1 sub {
+        /i exch def
+        {  % Move to next vacant position
+            scratch posx posy dmv get -1 eq {exit} if
+            rows 2 mod 0 eq {
+                /posy posy 1 add def
+                posy rows eq {
+                    /posy 0 def
+                    /posx posx 1 add def
+                } if
+            } {
+                /posx posx 1 add def
+                posx columns eq {
+                    /posx 0 def
+                    /posy posy 1 sub def
+                } if
+            } ifelse
+        } loop
+        dataposs i posx posy dmv put
+        scratch posx posy dmv 0 put
+    } for
+    (matrix.layout.walk) //dotcode.after exec
+
+    %
+    % Calculate the error correction codewords of the unmasked message once;
+    % each mask's ECC is later derived from these by adding the cached mask
+    % component ECC codewords, scaled by the mask parameters
+    %
+    (ecc.masks) //dotcode.before exec
+    /maskecc nd //dotcode.maskecccachefetch exec def
+    /e0vals maskecc 0 get def
+    /rampvals maskecc 1 get def
+    (ecc.masks) //dotcode.after exec
+
+    /rscws [ 0 cws aload pop nc {0} repeat ] def
+    /eccposs nc array def
+    /eccbase nc array def
+    /k 0 def
+    0 1 step 1 sub {
+        /start exch def
+        /ND nd 1 add start sub step add 1 sub step idiv def
+        /NW nw 1 add start sub step add 1 sub step idiv def
+        /NC NW ND sub def
+
+        (ecc.coeffs) //dotcode.before exec
+        /coeffs NC //dotcode.coeffscachefetch exec def
+        (ecc.coeffs) //dotcode.after exec
+
+        (ecc.cws) //dotcode.before exec
+
+        %
+        % Compute ECC via the shared rsecprime helper. Data lives at
+        % interleaved positions rscws[offset(0..ND-1)]. The helper leaves
+        % codewords in the spec's negated form in lfsr[0..NC), so no
+        % post-pass is needed.
+        %
+        /lfsr NC array def
+        {step mul start add rscws exch get} ND coeffs lfsr 113 //rsecprime exec
+        0 1 NC 1 sub {
+            /j exch def
+            eccposs k j add ND j add offset put
+            eccbase k j add lfsr j get put
+        } for
+        /k k NC add def
+
+        (ecc.cws) //dotcode.after exec
+
+    } for
     masks {  % For each mask pattern
 
         /mask exch def
 
         %
-        % Calculate the error correction codewords for each block
+        % Mask the message and combine the unmasked message ECC with the
+        % scaled mask component ECC codewords
         %
+        (ecc.cws) //dotcode.before exec
+        /mv //dotcode.maskvals mask get def
         /rscws [
              mask
-             //dotcode.maskvals mask get 0 cws {1 index add 113 mod exch 2 index add exch 3 1 roll} forall pop pop
+             mv 0 cws {1 index add 113 mod exch 2 index add exch 3 1 roll} forall pop pop
              nc {0} repeat
         ] def
-        0 1 step 1 sub {
-            /start exch def
-            /ND nd 1 add start sub step add 1 sub step idiv def
-            /NW nw 1 add start sub step add 1 sub step idiv def
-            /NC NW ND sub def
-
-            (ecc.coeffs) //dotcode.before exec
-            /coeffs NC //dotcode.coeffscachefetch exec def
-            (ecc.coeffs) //dotcode.after exec
-
-            (ecc.cws) //dotcode.before exec
-
-            %
-            % Compute ECC via the shared rsecprime helper. Data lives at
-            % interleaved positions rscws[offset(0..ND-1)]; ECC goes back to
-            % rscws[offset(ND..NW-1)]. The helper leaves codewords in the
-            % spec's negated form in lfsr[0..NC), so no post-pass is needed.
-            %
-            /lfsr NC array def
-            {step mul start add rscws exch get} ND coeffs NC lfsr 113 //rsecprime exec
-            0 1 NC 1 sub {
-                /j exch def
-                rscws ND j add offset lfsr j get put
-            } for
-
-            (ecc.cws) //dotcode.after exec
-
+        0 1 nc 1 sub {
+            /j exch def
+            rscws eccposs j get
+            eccbase j get mask e0vals j get mul add mv rampvals j get mul add 113 mod
+            put
         } for
+        (ecc.cws) //dotcode.after exec
 
         options /debugecc known
         /uk.co.terryburton.bwipp.global_ctx dup where {exch get /enabledebug known} {pop false} ifelse
@@ -1214,30 +1599,14 @@ begin
         } if
 
         %
-        % Walk the symbol placing the bitstream
+        % Place the bitstream at the pre-resolved walk positions
         %
         /pixs outline dup length array copy def
-        /posx 0 def
-        /posy rows 2 mod 0 eq {0} {rows 1 sub} ifelse def
-        bits 0 bits length 6 sub getinterval {
-            {  % Move to next vacant position
-                pixs posx posy dmv get -1 eq {exit} if
-                rows 2 mod 0 eq {
-                    /posy posy 1 add def
-                    posy rows eq {
-                        /posy 0 def
-                        /posx posx 1 add def
-                    } if
-                } {
-                    /posx posx 1 add def
-                    posx columns eq {
-                        /posx 0 def
-                        /posy posy 1 sub def
-                    } if
-                } ifelse
-            } loop
-            pixs posx posy dmv 3 -1 roll 48 sub put
-        } forall
+        0 1 ndots 7 sub {              % i
+            dup dataposs exch get      % i pos
+            exch bits exch get 48 sub  % pos bit
+            pixs 3 1 roll put
+        } for
         0 1 5 {  % Last six edge dots
             /i exch def
             pixs sixedges i get aload pop dmv
@@ -1249,34 +1618,25 @@ begin
         (matrix.evaluate.normal) //dotcode.before exec
 
         %
-        % Evaluate the symbol to find the most suitable mask
+        % Evaluate the symbol and its lit-edge variant to find the most
+        % suitable mask
         %
-        /score pixs evalsymbol def
+        pixs evalsymbol /litscore exch def /score exch def
+        masksyms mask pixs put
+        litscores mask litscore put
         score bestscore gt {
-            /bestsym pixs def
+            /bestsym pixs def  /bestlit false def  /bestmaskval mask def
             /bestscore score def
             fast bestscore rows columns mul 2 idiv gt and {exit} if
         } if
 
         %
-        % Make a copy with lit edges for possible later evaluation
-        %
-        /litmask pixs dup length array copy def
-        0 1 5 {  % Light last six edge dots
-            /i exch def
-            litmask sixedges i get aload pop dmv
-            1 put
-        } for
-        litmasks mask litmask put
-
-        %
-        % In fast mode immediately score the lit symbol
+        % In fast mode the lit symbol competes immediately
         %
         fast {
-            /score litmask evalsymbol def
-            score bestscore gt {
-                /bestsym litmask def
-                /bestscore score def
+            litscore bestscore gt {
+                /bestsym pixs def  /bestlit true def  /bestmaskval mask def
+                /bestscore litscore def
                 bestscore rows columns mul 2 idiv gt {exit} if
             } if
         } if
@@ -1284,10 +1644,9 @@ begin
         (matrix.evaluate.normal) //dotcode.after exec
 
     } forall
-    /pixs bestsym def
 
     %
-    % For default mode, if best mask fails threshold then recalculate with lit corners and pick best
+    % For default mode, if best mask fails threshold then pick the best lit variant
     %
     fast not bestscore rows columns mul 2 idiv le and {
 
@@ -1295,18 +1654,32 @@ begin
 
         /bestscore -99999999 def
         masks {
-            litmasks exch get /litmask exch def
-            /score litmask evalsymbol def
-            score bestscore gt {
-                /bestsym litmask def
-                /bestscore score def
+            /mask exch def
+            litscores mask get bestscore gt {
+                /bestsym masksyms mask get def  /bestlit true def  /bestmaskval mask def
+                /bestscore litscores mask get def
             } if
         } forall
-        /pixs bestsym def
 
         (matrix.evaluate.fixup) //dotcode.after exec
 
     } if
+
+    %
+    % Only the winning symbol ever needs its edge dots lit, so light them
+    % after selection
+    %
+    /pixs bestsym def
+    bestlit {
+        sixedges { pixs exch aload pop dmv 1 put } forall
+    } if
+
+    %
+    % Report the choices in the form of the options that select them
+    %
+    /columns columns /report //render exec
+    /rows rows /report //render exec
+    /mask bestmaskval /report //render exec
 
     <<
     /ren /renmatrix
@@ -1337,7 +1710,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/dotcode dup load /uk.co.terryburton.bwipp defineresource pop
+/dotcode dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 (setup.define) //dotcode.after exec
 end
 /setpacking where {pop setpacking} if

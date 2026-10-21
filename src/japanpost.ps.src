@@ -58,7 +58,7 @@ begin
 
 /japanpost {
 
-    32 dict begin
+    38 dict begin
     {
 
     /dontdraw false def
@@ -81,7 +81,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -188,7 +189,7 @@ begin
     %
     encstr 20 1 add 3 mul 2 add //japanpost.encs 20 get putinterval
 
-    /height /resolve_height //render exec dup -1 eq { pop 0.175 } if def
+    /resolve_height //render exec dup -1 eq { pop 0.175 } if /height exch def
 
     /bbs 21 3 mul 4 add array def
     /bhs bbs length array def
@@ -243,7 +244,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/japanpost dup load /uk.co.terryburton.bwipp defineresource pop
+/japanpost dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

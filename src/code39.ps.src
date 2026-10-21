@@ -91,7 +91,7 @@ begin
 
 /code39 {
 
-    32 dict begin
+    36 dict begin
     {
 
     /dontdraw false def
@@ -117,7 +117,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -142,7 +143,7 @@ begin
     %
     0 1 barcode length 1 sub {
         barcode exch 1 getinterval charvals exch known not {
-            /bwipp.code39badCharacter (Code 39 must contain only digits, capital letters, spaces and the symbols -.$/+%) //raiseerror exec
+            /bwipp.code39badCharacter (Code 39 must contain only digits, capital letters, spaces and the symbols -.$/+%. Consider Code 39 Extended for lowercase letters and other ASCII characters) //raiseerror exec
         } if
     } for
 
@@ -162,11 +163,17 @@ begin
     /checksum checksum 43 mod def
     validatecheck {
         barcode barlen get //code39.barchars checksum get ne {
-            /bwipp.code39badCheckDigit (Incorrect Code 39 check digit provided) //raiseerror exec
+            /bwipp.code39badCheckDigit
+            [ (Incorrect Code 39 check digit provided: expected ") //code39.barchars checksum 1 getinterval (", not ") barcode barlen 1 getinterval (") ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            //raiseerror exec
         } if
         /barcode barcode 0 barlen getinterval def
         /includecheck true def
-    } if
+    } {
+        includecheck { /checkdigit //code39.barchars checksum 1 getinterval /report //render exec } if
+    } ifelse
 
     /sbs barlen includecheck {3} {2} ifelse add 10 mul string def
 
@@ -207,7 +214,7 @@ begin
 
     /sbs [sbs {48 sub} forall] def
 
-    /height /resolve_height //render exec dup -1 eq { pop 1.0 } if def
+    /resolve_height //render exec dup -1 eq { pop 1.0 } if /height exch def
 
     <<
     /ren /renlinear
@@ -235,7 +242,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/code39 dup load /uk.co.terryburton.bwipp defineresource pop
+/code39 dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

@@ -62,7 +62,7 @@ begin
 
 /ean13 {
 
-    32 dict begin
+    53 dict begin
     {
 
     /dontdraw false def
@@ -93,7 +93,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -156,9 +157,15 @@ begin
     /checksum 10 checksum 10 mod sub 10 mod def
     barcode length 13 eq {
         barcode 12 get checksum 48 add ne {
-            /bwipp.ean13badCheckDigit (Incorrect EAN-13 check digit provided) //raiseerror exec
+            /bwipp.ean13badCheckDigit
+            [ (Incorrect EAN-13 check digit provided: expected ) checksum 20 string cvs (, not ) barcode 12 1 getinterval ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            //raiseerror exec
         } if
-    } if
+    } {
+        /checkdigit 1 string dup 0 checksum 48 add put /report //render exec  % Added to a short input
+    } ifelse
     pad 0 barcode putinterval       % Add barcode to the start of the pad
     pad 12 checksum 48 add put      % Put ascii for checksum at end of pad
     /barcode pad def
@@ -229,7 +236,7 @@ begin
 
     /sbs [sbs {48 sub} forall] def
 
-    /height /resolve_height //render exec dup -1 eq { pop 1.0 } if def
+    /resolve_height //render exec dup -1 eq { pop 1.0 } if /height exch def
 
     includetext {
         /guardheight height descent add def
@@ -257,6 +264,7 @@ begin
         >> def
 
         /uk.co.terryburton.bwipp._dontdraw true def
+        /uk.co.terryburton.bwipp._nested true def
         addon length 2 eq {addon addopts //ean2 exec} if
         addon length 5 eq {addon addopts //ean5 exec} if
         /addcode exch def
@@ -296,7 +304,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/ean13 dup load /uk.co.terryburton.bwipp defineresource pop
+/ean13 dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

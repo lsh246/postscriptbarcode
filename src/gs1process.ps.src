@@ -32,7 +32,7 @@
 % IN THE SOFTWARE.
 
 % --BEGIN RESOURCE gs1process--
-% --REQUIRES preamble parseinput raiseerror--
+% --REQUIRES preamble raiseerror setuphooks parseinput--
 currentglobal
 true setglobal
 /setpacking where {pop currentpacking true setpacking} if
@@ -2354,34 +2354,51 @@ begin
 
 /gs1process {
 
-    32 dict begin
+    96 dict begin
     {
 
     //gs1process.latevars /init get exec
 
     % Extract AIs and vals from provided GS1 data in the indicated format
 
-    /ai eq {  % Bracketed AI element string
+    /ai eq /bracketed exch def
+
+    bracketed {  % Bracketed AI element string
 
         % Parse out AIs and values
         (\() anchorsearch not {
             pop /bwipp.GS1aiMissingOpenParen (AIs must start with '\(') //raiseerror exec
         } if
         pop
+        dup () eq {
+            pop /bwipp.GS1noAIs (The data must contain at least one AI) //raiseerror exec
+        } if
         mark exch {  % loop
-            dup () eq {pop exit} if
             (\)) search not {
-                cleartomark /bwipp.GS1aiMissingCloseParen (AIs must end with '\)') //raiseerror exec
+                % Following an AI, an unclosed parenthesis that does not open digits is likely within a value
+                counttomark 1 gt {
+                    dup length 2 lt { true } {
+                        false 1 index 0 2 getinterval { dup 48 lt exch 57 gt or or } forall
+                    } ifelse
+                } { false } ifelse {
+                    cleartomark (AIs must end with '\)'; to encode parentheses within an AI value use ^040 and ^041 with the parse option)
+                } {
+                    cleartomark (AIs must end with '\)')
+                } ifelse
+                /bwipp.GS1aiMissingCloseParen exch //raiseerror exec
             } if
             exch pop exch
-            (\() search { exch pop exch } { () } ifelse
+            (\() search not {exit} if  % Each opening parenthesis, even a trailing one, opens an AI
+            exch pop exch
         } loop
-        counttomark dup 0 gt {dup 2 idiv 1 add -1 exch {-1 roll} for} {pop} ifelse
-        counttomark 2 idiv array astore /ais exch def
-        counttomark array astore [ exch {  % Expand ordinals of the form ^NNN to ASCII
-            << /parse parse /parseonly true /parsefnc false >> //parseinput exec
-        } forall ] /vals exch def
-        pop
+        counttomark array astore exch pop /aivals exch def
+        /ais [ 0 2 aivals length 1 sub { aivals exch get } for ] def
+        /vals ais length array def  % Expand ordinals of the form ^NNN to ASCII, leaving nothing on the stack on error
+        0 1 vals length 1 sub {
+            /i exch def
+            aivals i 2 mul 1 add get << /parse parse /parseonly true /parsefnc false >> //parseinput exec
+            vals exch i exch put
+        } for
 
     } {  % Digital Link URI
 
@@ -2663,11 +2680,18 @@ begin
     } def
 
     /lintcsum {
-        mark exch
+        dup mark exch
         dup length 2 mod 0 eq {3} {1} ifelse
         exch { 48 sub 1 index mul exch 4 exch sub } forall pop
         0 counttomark 1 sub {add} repeat exch pop
-        10 mod 0 ne { pop /bwipp.GS1badChecksum (Bad checksum) false exit } if
+        10 mod dup 0 ne {
+            1 index dup length 1 sub get 48 sub 10 add exch sub 10 mod 20 string cvs  % The last digit that would balance
+            exch dup length 1 sub 1 getinterval
+            [ (Bad checksum: expected ) 4 -1 roll (, not ) 5 -1 roll ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            exch pop /bwipp.GS1badChecksum exch false exit
+        } { pop pop } ifelse
     } def
 
     /lintcsumalpha {
@@ -3286,7 +3310,19 @@ begin
                     pop /bwipp.GS1valueTooLong (Too long) false exit
                 } if
             } {
-                pop /bwipp.GS1unknownAI (Unrecognised AI) false exit
+                % Following an AI in bracketed syntax, an unknown AI other than two to four digits is
+                % likely a parenthesised part of a value. The first AI is known by now, so an unknown
+                % AI that differs from it follows it.
+                pop /bwipp.GS1unknownAI
+                bracketed ai ais 0 get ne and {
+                    ai length dup 2 lt exch 4 gt or
+                    false ai { dup 48 lt exch 57 gt or or } forall or
+                } { false } ifelse {
+                    (Unrecognised AI; to encode parentheses within an AI value use ^040 and ^041 with the parse option)
+                } {
+                    (Unrecognised AI)
+                } ifelse
+                false exit
             } ifelse
         } for
         not {
@@ -3303,21 +3339,17 @@ begin
             /this exch def
             /patt exch def
             1 {  % common exit
-                aivals patt known {true exit} if  % Fast path
+                aivals patt known { true exit } if  % Fast path
                 patt length 4 eq {
                     patt 3 1 getinterval (n) eq {
+                        % XXXn or XXnn
                         /pfxlen patt 2 1 getinterval (n) eq {2} {3} ifelse def
-                        false
-                        ais {
-                            dup dup this ne exch length 4 eq and {
-                                0 pfxlen getinterval patt 0 pfxlen getinterval eq {
-                                    pop true
-                                } if
-                            } {
-                                pop
-                            } ifelse
-                        } forall
-                        exit
+                        patt 0 pfxlen getinterval
+                        aipfx exch 2 copy known { get } { pop pop 0 } ifelse
+                        this length 4 eq {
+                            this 0 pfxlen getinterval patt 0 pfxlen getinterval eq { 1 sub } if
+                        } if
+                        0 gt exit
                     } if
                     false exit
                 } if
@@ -3325,8 +3357,9 @@ begin
             } repeat
         } def
 
-        % Build AI dict and validate repeats
+        % Build AI dict and 2- and 3-char prefixes of 4-char AIs; validate repeats
         /aivals vals length dict def
+        /aipfx vals length 2 mul 1 add dict def
         0 1 vals length 1 sub {
             dup ais exch get /ai exch def
             vals exch get /val exch def
@@ -3340,6 +3373,10 @@ begin
                 } if
             } {
                 aivals ai val put
+                ai length 4 eq {
+                    ai 0 2 getinterval aipfx exch 2 copy known { 2 copy get 1 add } { 1 } ifelse put
+                    ai 0 3 getinterval aipfx exch 2 copy known { 2 copy get 1 add } { 1 } ifelse put
+                } if
             } ifelse
         } for
 
@@ -3380,7 +3417,7 @@ begin
                                 dup length 2 index add
                                 3 index 4 2 roll putinterval
                             } forall pop
-                            dup 0 (One of more requisite AIs for AI \() putinterval
+                            dup 0 (One or more requisite AIs for AI \() putinterval
                             dup 34 ai putinterval
                             dup 34 ai length add (\) are missing: ) putinterval
                             /bwipp.GS1missingAIs exch //raiseerror exec
@@ -3402,7 +3439,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/gs1process dup load /uk.co.terryburton.bwipp defineresource pop
+/gs1process dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

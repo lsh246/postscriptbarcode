@@ -79,6 +79,12 @@ begin
 %
 /micropdf417.m05 -12 def  /micropdf417.m06 -13 def
 
+%
+% Special function characters for Code 128 emulation: FNC1 in second position, after an
+% AIM application indicator, and FNC1 as a field separator
+%
+/micropdf417.fna -14 def  /micropdf417.fn1 -15 def
+
 /micropdf417.textsubmodes [ micropdf417.a micropdf417.l micropdf417.m micropdf417.p ] readonly def
 
 %
@@ -534,37 +540,31 @@ begin
 } {pop} ifelse
 
 %
-% Function to calculate the product in the field
-%
-/micropdf417.rsprod {
-    dup 0 ne { 1 index 0 ne {
-        rslog exch get exch rslog exch get add 928 mod rsalog exch get
-    } { pop pop 0 } ifelse } { pop pop 0 } ifelse
-} bind def
-
-%
 % Generate Reed-Solomon coefficients for a given k
 %
 /micropdf417.gencoeffs {
     /coeffs [ 1 k {0} repeat ] def
     1 1 k {  % i
         coeffs 1 index 2 copy 1 sub get put      % coeffs[i] = coeffs[i-1]
-        rsalog 1 index get                       % ai = rsalog[i]
-        exch 1 sub -1 1 {  % j
+        dup 1 sub -1 1 {  % j
             coeffs exch 2 copy get               % ... coeffs j coeffs[j]
-            3 index                              % ... ai
-            //micropdf417.rsprod exec            % p = coeffs[j] * ai
+            rslog exch get 3 index add 928 mod   % ... (log(coeffs[j]) + i) mod 928
+            rsalog exch get                      % p = coeffs[j] * ai
             coeffs 2 index 1 sub get             % ... coeffs[j-1]
             add 929 mod put                      % coeffs[j] = (p + coeffs[j-1]) mod 929
         } for
         coeffs 0 2 copy get                      % ... coeffs 0 coeffs[0]
-        3 index                                  % ... ai
-        //micropdf417.rsprod exec put            % coeffs[0] = coeffs[0] * ai
-        pop  % ai
+        rslog exch get 3 index add 928 mod       % ... (log(coeffs[0]) + i) mod 928
+        rsalog exch get put                      % coeffs[0] = coeffs[0] * ai
+        pop  % i
     } for
     /coeffs coeffs 0 coeffs length 1 sub getinterval def
     coeffs length 1 sub -2 0 { coeffs exch 2 copy get 929 exch sub put } for
-    coeffs
+
+    %
+    % Deliver the coefficients reversed, as rsecprime requires
+    %
+    [ k 1 sub -1 0 { coeffs exch get } for ] readonly
 } bind def
 
 %
@@ -607,6 +607,10 @@ begin
     /raw false def
     /parse false def
     /parsefnc false def
+    /sampos -1 def
+    /samtotal -1 def
+    /samid () def
+    /readerinit false def
     /strictspec false def
     /propspec false def
     /loosespec false def
@@ -618,7 +622,8 @@ begin
     /xmax -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -654,6 +659,32 @@ begin
 
     cca ccb and cca raw and ccb raw and or or {
         /bwipp.micropdf417ccaAndCcb (Cannot combine cca, ccb and raw) //raiseerror exec
+    } if
+
+    readerinit cca ccb or and {
+        /bwipp.micropdf417readerinitCc (Reader initialisation is not available with cca or ccb) //raiseerror exec
+    } if
+
+    /structapp sampos -1 ne samtotal -1 ne or samid () ne or def
+    structapp {
+        raw cca or ccb or {
+            /bwipp.micropdf417SAMrawOrCc (Structured Append is not available with raw codewords, cca or ccb) //raiseerror exec
+        } if
+        sampos -1 eq samtotal -1 eq or samid () eq or {
+            /bwipp.micropdf417SAMincomplete (Structured Append requires sampos, samtotal and samid) //raiseerror exec
+        } if
+        samtotal 2 lt samtotal 99999 gt or {
+            /bwipp.micropdf417BadSAMtotal (The samtotal must be from 2 to 99999) //raiseerror exec
+        } if
+        sampos 1 lt sampos samtotal gt or {
+            /bwipp.micropdf417BadSAMpos (The sampos must be from 1 to samtotal) //raiseerror exec
+        } if
+        samid length dup 0 gt exch 3 mod 0 eq and
+        dup { samid { dup 48 lt exch 57 gt or { pop false } if } forall } if
+        dup { 0 3 samid length 1 sub { samid exch 3 getinterval cvi 899 gt { pop false } if } for } if
+        not {
+            /bwipp.micropdf417BadSAMid (The samid must be groups of three digits, each from 000 to 899) //raiseerror exec
+        } if
     } if
 
     %
@@ -763,16 +794,54 @@ begin
             /parsefnc parsefnc
 %            (MAC5) m05    Encoded automatically
 %            (MAC6) m06    Encoded automatically
-            % Predates FNC non-data codewords, but supports ECI
+            (FNC@) //micropdf417.fna
+            (FNC1) //micropdf417.fn1
             /eci true
         >> def
         barcode fncvals //parseinput exec /msg exch def
         /msglen msg length def
 
         %
-        % Macro 05/06 compression of [)>{RS}05/06{GS}...{RS}{EOT} structured data
+        % FNC1 in second position, in Code 128 emulation, is declared at the start of the data,
+        % which begins with the AIM application indicator. Any further FNC1 is a field separator.
         %
-        msglen 9 ge {
+        /fnc1second msglen 0 gt { msg 0 get //micropdf417.fna eq } { false } ifelse def
+        parsefnc {  % Function characters only come from parsefnc
+            msglen 1 gt { msg 1 msglen 1 sub getinterval } { [] } ifelse {
+                //micropdf417.fna eq {
+                    /bwipp.micropdf417FNC1secondNotFirst (FNC1 in second position must be declared at the start of the data) //raiseerror exec
+                } if
+            } forall
+            fnc1second not {
+                msg {
+                    //micropdf417.fn1 eq {
+                        /bwipp.micropdf417FNC1withoutFNC1second (FNC1 is only available as a field separator after FNC1 in second position) //raiseerror exec
+                    } if
+                } forall
+            } if
+        } if
+        fnc1second readerinit and {
+            /bwipp.micropdf417readerinitFNC1second (Reader initialisation is not available with FNC1 in second position) //raiseerror exec
+        } if
+        fnc1second structapp and sampos 1 ne and {
+            /bwipp.micropdf417SAMfnc1second (FNC1 in second position is only available in the first symbol of a Structured Append sequence) //raiseerror exec
+        } if
+
+        %
+        % ECIs are not available with FNC1 in second position
+        %
+        fnc1second {
+            msg {
+                -1000000 le {
+                    /bwipp.micropdf417ECIwithFNC1 (ECIs are not available with FNC1 in first or second position) //raiseerror exec
+                } if
+            } forall
+        } if
+
+        %
+        % Macro 05/06 compression of [)>{RS}05/06{GS}...{RS}{EOT} structured data, which is not available with Structured Append or reader initialisation
+        %
+        msglen 9 ge structapp not and readerinit not and {
             msg 0 7 getinterval aload pop
             29 eq exch pop exch 48 eq and exch  % [)>{RS}0*{GS}...
             30 eq and exch 62 eq and exch 41 eq and exch 91 eq and {
@@ -789,6 +858,11 @@ begin
             } if
         } if
         /msglen msg length def
+
+        % Absolute capacity is 4x44 numeric.
+        msglen 366 gt {
+            /bwipp.micropdf417inputTooLong (The input data is too long) //raiseerror exec
+        } if
 
         (input.preprocess) //micropdf417.after exec
 
@@ -821,16 +895,23 @@ begin
         mark
         /seqlen 0 def /state //micropdf417.b def /p 0 def {  % loop
             p msglen eq {exit} if
-            p 0 eq msg p get dup //micropdf417.m05 eq exch //micropdf417.m06 eq or and {
-                msg p get //micropdf417.m05 eq { //micropdf417.m05 } { //micropdf417.m06 } ifelse
+            p 0 eq msg p get dup //micropdf417.m05 eq exch dup //micropdf417.m06 eq exch //micropdf417.fna eq or or and {
+                msg p get  % Macro 05, Macro 06 or FNC1 in second position
                 /p p 1 add def
                 /seqlen seqlen 1 add def
             } {
-            iseci p get {
-                /eci msg p get def
-                [ eci ]
-                /p p 1 add def
-                /seqlen seqlen eci -1810900 le {2} {eci -1000900 le {3} {2} ifelse} ifelse add def
+            iseci p get msg p get //micropdf417.fn1 eq or {
+                msg p get //micropdf417.fn1 eq {  % Field separator, with an implied latch to Text Alpha
+                    //micropdf417.fn1
+                    /state //micropdf417.t def
+                    /p p 1 add def
+                    /seqlen seqlen 1 add def
+                } {
+                    /eci msg p get def
+                    [ eci ]
+                    /p p 1 add def
+                    /seqlen seqlen eci -1810900 le {2} {eci -1000900 le {3} {2} ifelse} ifelse add def
+                } ifelse
             } {
             /n numdigits p get def
             n 13 ge n msglen eq n 8 ge and or {  % 13+ digits or all-numeric and 8+ digits
@@ -841,7 +922,10 @@ begin
                 /seqlen seqlen 1 add n add def
             } {  % next
             /t numtext p get def
-            t 5 ge {
+            % Five or more text characters repay latches into Text and back. A shorter run is encoded in Text where
+            % Text needs no latch that Byte would not, and no Byte data follows to need a latch back
+            /tnobyte p t add msglen eq { true } { numdigits p t add get 13 ge } ifelse def
+            t 5 ge state //micropdf417.b ne seqlen 0 eq or t 0 gt and tnobyte and or {
                 state //micropdf417.t ne {
                     //micropdf417.tl
                 } if
@@ -867,7 +951,7 @@ begin
         counttomark array astore exch pop /seq exch def
 
         /latchcws <<
-            //micropdf417.tl 900  //micropdf417.bl 901  //micropdf417.bl6 924  //micropdf417.nl 902  //micropdf417.bs 913  //micropdf417.m05 916  //micropdf417.m06 917
+            //micropdf417.tl 900  //micropdf417.bl 901  //micropdf417.bl6 924  //micropdf417.nl 902  //micropdf417.bs 913  //micropdf417.m05 916  //micropdf417.m06 917  //micropdf417.fna 908  //micropdf417.fn1 903
         >> def
 
         %
@@ -885,32 +969,51 @@ begin
         } def
 
         /enct {
-
             /in exch def
 
             %
-            % Each char adds 1 codeword, latches add up to 2
+            % Codeword sequences are held as persistent chains of segments.
+            % Each chain head is null or a node [parent_node, segment_array];
+            % the final sequence is materialised once by walking the chain.
             %
-            /maxseqlen in length 3 mul 4 add def
-
-            /seq0 [ 4 { maxseqlen array } repeat ] def
-            /seq1 [ 4 { maxseqlen array } repeat ] def
-            /len0 4 array def  len0 0 0 put  len0 1 0 put  len0 2 0 put  len0 3 0 put
-            /len1 4 array def
-
-            /curseq seq0 def  /curseqlen len0 def
-            /nxtseq seq1 def  /nxtseqlen len1 def
+            /curseqhd  [ //micropdf417.textsubmodes length { null } repeat ] def
+            /nxtseqhd  [ //micropdf417.textsubmodes length { null } repeat ] def
+            /curseqlen [ //micropdf417.textsubmodes length { 0    } repeat ] def
+            /nxtseqlen [ //micropdf417.textsubmodes length { 0    } repeat ] def
 
             /curlen [ //micropdf417.e //micropdf417.e //micropdf417.e //micropdf417.e ] def
             curlen submode 0 put
 
-            % Derive the optimal sequences ending in each submode
+            %
+            % Flatten a chain of [parent, segment] cons cells of total length L
+            % into a fresh array. The chain's deepest node holds the prefix, so
+            % we walk head-to-root and write each segment into the tail of the
+            % output, advancing pos backwards.
+            %
+            /flatten {  % hd len -> array
+
+                dup array 3 1 roll                           % pos = len; out = array(len)
+
+                {                                            % out hd pos
+                    1 index null eq { exit } if              % done when hd is null
+                    1 index 1 get                            % ... seg = hd[1]
+                    exch 1 index length sub                  % ... pos -= length(seg)
+                    3 index 1 index 3 index putinterval      % out[pos..] = seg
+                    exch pop                                 % drop seg
+                    exch 0 get exch                          % hd = hd[0]
+                } loop
+
+                pop pop                                      % return out
+
+            } def
+
             in {
 
                 /char exch def
 
-                % Check for optimisations in the current sequences by latching from x to y
-                {  % loop
+                % Let each state adopt a cheaper chain from another state by
+                % latching, relaxing repeatedly until no improvement remains
+                {
                     /imp false def
                     //micropdf417.textsubmodes {
                         /x exch def
@@ -919,28 +1022,24 @@ begin
                             /cost curlen x get //micropdf417.latlen x get y get add def
                             cost curlen y get lt {
                                 curlen y cost put
-                                % Copy curseq[x] to curseq[y] and append latseq codes
-                                /srclen curseqlen x get def
-                                srclen 0 gt {
-                                    curseq y get 0 curseq x get 0 srclen getinterval putinterval
-                                } if
-                                //micropdf417.latseq x get y get {
-                                    curseq y get srclen 3 -1 roll put
-                                    /srclen srclen 1 add def
-                                } forall
-                                curseqlen y srclen put
+                                /latyseg //micropdf417.latseq x get y get def
+                                curseqhd y
+                                    latyseg length 0 eq
+                                    { curseqhd x get }
+                                    { [ curseqhd x get latyseg ] }
+                                    ifelse
+                                put
+                                curseqlen y curseqlen x get latyseg length add put
                                 /imp true def
                             } if
                         } forall
                     } forall
-                    imp not {exit} if  % Repeat unless no improvement
+                    imp not {exit} if
                 } loop
 
-                %
-                % Determine optimal next sequences for each valid encoding
-                %
                 /nxtlen [ //micropdf417.e //micropdf417.e //micropdf417.e //micropdf417.e ] def
-                nxtseqlen 0 0 put  nxtseqlen 1 0 put  nxtseqlen 2 0 put  nxtseqlen 3 0 put
+                //micropdf417.textsubmodes { nxtseqhd exch null put } forall
+                //micropdf417.textsubmodes { nxtseqlen exch 0 put } forall
 
                 //micropdf417.textsubmodes {
                     /x exch def
@@ -949,37 +1048,26 @@ begin
 
                         charvals x get char known not {exit} if
 
-                        %
-                        % Extend directly: copy curseq[x] + char to nxtseq[x]
-                        %
+                        % Append the character in state x: nxtseq[x] := curseq[x] + [char]
                         /cost curlen x get 1 add def
                         cost nxtlen x get lt {
                             nxtlen x cost put
-                            /srclen curseqlen x get def
-                            srclen 0 gt {
-                                nxtseq x get 0 curseq x get 0 srclen getinterval putinterval
-                            } if
-                            nxtseq x get srclen char put
-                            nxtseqlen x srclen 1 add put
+                            nxtseqhd x [ curseqhd x get [ char ] ] put
+                            nxtseqlen x curseqlen x get 1 add put
                         } if
 
-                        %
-                        % Optimise for direct shifts from y to x
-                        %
+                        % Append the character by shifting y -> x (y != x; stays in y)
                         //micropdf417.textsubmodes {
                             /y exch def
                             x y ne {
                                 /cost curlen y get //micropdf417.shftlen y get x get add 1 add def
                                 cost nxtlen y get lt {
                                     nxtlen y cost put
-                                    % Copy curseq[y] + shift + char to nxtseq[y]
-                                    /srclen curseqlen y get def
-                                    srclen 0 gt {
-                                        nxtseq y get 0 curseq y get 0 srclen getinterval putinterval
-                                    } if
-                                    nxtseq y get srclen x //micropdf417.a eq {//micropdf417.as} {//micropdf417.ps} ifelse put
-                                    nxtseq y get srclen 1 add char put
-                                    nxtseqlen y srclen 2 add put
+                                    nxtseqhd y [
+                                        curseqhd y get
+                                        [ x //micropdf417.a eq {//micropdf417.as} {//micropdf417.ps} ifelse  char ]
+                                    ] put
+                                    nxtseqlen y curseqlen y get 2 add put
                                 } if
                             } if
                         } forall
@@ -990,9 +1078,8 @@ begin
                 } forall
 
                 /curlen nxtlen def
-                % Swap cur and nxt buffers
-                curseq nxtseq /curseq exch def /nxtseq exch def
-                curseqlen nxtseqlen /curseqlen exch def /nxtseqlen exch def
+                curseqhd  nxtseqhd   /curseqhd exch def   /nxtseqhd exch def
+                curseqlen nxtseqlen  /curseqlen exch def  /nxtseqlen exch def
 
             } forall
 
@@ -1000,13 +1087,17 @@ begin
             % Select the optimal sequence
             %
             /minseq //micropdf417.e def
+            /bestsm -1 def
             //micropdf417.textsubmodes {
                 /k exch def
                 curlen k get minseq lt {
                     /minseq curlen k get def
-                    /txtseq curseq k get 0 curseqlen k get getinterval def
+                    /bestsm k def
                 } if
             } forall
+            bestsm -1 ne {
+                /txtseq curseqhd bestsm get curseqlen bestsm get flatten def
+            } if
 
             %
             % Encode the sequence
@@ -1196,6 +1287,19 @@ begin
                     } if
                     /state //micropdf417.t def /submode //micropdf417.m def
                 } if
+                chars //micropdf417.fna eq {  % 908 implies a latch to mixed text submode, 909 to numeric
+                    i 1 add seq length lt { seq i 1 add get //micropdf417.nl eq } { false } ifelse {
+                        datcws j 1 sub 909 put
+                        /i i 1 add def
+                        /state //micropdf417.n def
+                    } {
+                        i 1 add seq length lt {
+                            seq i 1 add get //micropdf417.tl eq { /i i 1 add def } if
+                        } if
+                        /state //micropdf417.t def /submode //micropdf417.m def
+                    } ifelse
+                } if
+                chars //micropdf417.fn1 eq {/state //micropdf417.t def /submode //micropdf417.a def} if
             } ifelse
             /i i 1 add def
         } loop
@@ -1204,6 +1308,22 @@ begin
         (input.encoding) //micropdf417.after exec
 
     } if
+
+    readerinit { /datcws [ 921 datcws aload pop ] def } if  % Reader initialisation is the first codeword
+
+    %
+    % Structured Append Control Block: segment index, file ID, segment count and, in the last segment, the terminator
+    %
+    /sacws [
+        structapp {
+            928
+            sampos 1 sub 100000 add dup 900 idiv exch 900 mod  % Numeric Compaction of five digits
+            0 3 samid length 1 sub { samid exch 3 getinterval cvi } for
+            923 1
+            samtotal 100000 add dup 900 idiv exch 900 mod
+            sampos samtotal eq { 922 } if
+        } if
+    ] def
 
 
     %
@@ -1224,7 +1344,7 @@ begin
         /rapr m 5 get def        % Right row address pattern
         /ncws r c mul k sub def  % Data codewords
         /okay true def
-        datcws length ncws gt     {/okay false def} if
+        datcws length sacws length add ncws gt {/okay false def} if
         urows 0 ne urows r ne and {/okay false def} if
         ucols 0 ne ucols c ne and {/okay false def} if
         okay {exit} if
@@ -1248,11 +1368,12 @@ begin
     %
     % Create codewords array sized for data + ECC, and add padding
     %
-    /m datcws length def
+    /m datcws length sacws length add def
     /n c r mul k sub def
     /cws c r mul array def
     cws 0 datcws putinterval
-    cws m [ n m sub {900} repeat ] putinterval
+    cws datcws length [ n m sub {900} repeat ] putinterval
+    cws n sacws length sub sacws putinterval  % The Control Block follows any padding
 
     options /debugcws known
     /uk.co.terryburton.bwipp.global_ctx dup where {exch get /enabledebug known} {pop false} ifelse
@@ -1261,7 +1382,7 @@ begin
     %
     % Derive the error codewords directly into cws[n..n+k)
     %
-    {cws exch get} n coeffs k cws n k getinterval 929 //rsecprime exec
+    {cws exch get} n coeffs cws n k getinterval 929 //rsecprime exec
 
     options /debugecc known
     /uk.co.terryburton.bwipp.global_ctx dup where {exch get /enabledebug known} {pop false} ifelse
@@ -1338,12 +1459,23 @@ begin
 
     (matrix.layout) //micropdf417.after exec
 
+    %
+    % Report the choices in the form of the options that select them, except for a composite component
+    %
+    cca ccb or not {
+        /version
+        [ r 3 string cvs (x) c 3 string cvs ]
+        dup 0 exch {length add} forall string
+        exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+        /report //render exec
+    } if
+
     <<
     /ren /renmatrix
     /pixs pixs
     /pixx rwid
     /pixy r rowmult mul
-    /rowmult [ r { rowmult } repeat ]
+    /rowheights [ r { rowmult } repeat ]
     /height r rowmult mul 72 div
     /width rwid 72 div
     /borderleft 1.0
@@ -1367,7 +1499,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/micropdf417 dup load /uk.co.terryburton.bwipp defineresource pop
+/micropdf417 dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 (setup.define) //micropdf417.after exec
 end
 /setpacking where {pop setpacking} if

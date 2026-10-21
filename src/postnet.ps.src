@@ -82,7 +82,8 @@ begin
     /hnom -1.0 def
     /modunit 1 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -120,12 +121,16 @@ begin
     /checksum 10 checksum 10 mod sub 10 mod def
     validatecheck {
         barcode barlen get //postnet.barchars checksum get ne {
-            /bwipp.postnetBadCheckDigit (Incorrect USPS POSTNET check digit provided) //raiseerror exec
+            /bwipp.postnetBadCheckDigit
+            [ (Incorrect USPS POSTNET check digit provided: expected ) //postnet.barchars checksum 1 getinterval (, not ) barcode barlen 1 getinterval ]
+            dup 0 exch {length add} forall string
+            exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+            //raiseerror exec
         } if
         /barcode barcode 0 barlen getinterval def
     } if
 
-    /height /resolve_height //render exec dup -1 eq { pop 0.125 } if def
+    /resolve_height //render exec dup -1 eq { pop 0.125 } if /height exch def
 
     /bhs barlen 5 mul 7 add array def
 
@@ -203,7 +208,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/postnet dup load /uk.co.terryburton.bwipp defineresource pop
+/postnet dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal

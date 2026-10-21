@@ -118,6 +118,7 @@ begin
 /datamatrix.fnc1   -1 def  /datamatrix.prog  -2 def  /datamatrix.m05   -3 def  /datamatrix.m06   -4 def
 /datamatrix.lC     -5 def  /datamatrix.lB    -6 def  /datamatrix.lX    -7 def  /datamatrix.lT    -8 def  /datamatrix.lE    -9 def  /datamatrix.unl -10 def
 /datamatrix.sapp  -11 def  /datamatrix.usft -12 def  /datamatrix.sft1 -13 def  /datamatrix.sft2 -14 def  /datamatrix.sft3 -15 def  /datamatrix.eci -16 def  /datamatrix.pad -17 def
+/datamatrix.fna   -18 def  % FNC1 in second position, after an AIM application indicator
 /datamatrix.unlcw 254 def
 
 /datamatrix.A 0 def  /datamatrix.C 1 def  /datamatrix.T 2 def  /datamatrix.X 3 def  /datamatrix.E 4 def  /datamatrix.B 5 def
@@ -283,9 +284,11 @@ begin
     /encvals [ Avals Cvals Tvals Xvals Evals Bvals ] readonly def
 
     %
-    % Calculate the Reed-Solomon log and anti-log tables for GF(256) with prime polynomial 301
+    % Calculate the Reed-Solomon log and anti-log tables for GF(256) with
+    % prime polynomial 301, the anti-log table spanning two periods so that
+    % log-sums resolve without a modulo reduction
     %
-    /rsalog [ 1 255 { dup 2 mul dup 256 ge {301 xor} if } repeat ] readonly def
+    /rsalog [ 1 510 { dup 2 mul dup 256 ge {301 xor} if } repeat ] readonly def
     /rslog 256 array def
     1 1 255 {dup rsalog exch get exch rslog 3 1 roll put} for
     /rslog rslog readonly def
@@ -307,35 +310,31 @@ begin
 } {pop} ifelse
 
 %
-% Function to calculate the product in the field
-%
-/datamatrix.rsprod {
-    dup 0 ne { 1 index 0 ne {
-        rslog exch get exch rslog exch get add 255 mod rsalog exch get
-    } { pop pop 0 } ifelse } { pop pop 0 } ifelse
-} bind def
-
-%
 % Generate Reed-Solomon coefficients for a given k
 %
 /datamatrix.gencoeffs {
     /coeffs [ 1 k {0} repeat ] def
     1 1 k {  % i
         coeffs 1 index 2 copy 1 sub get put      % coeffs[i] = coeffs[i-1]
-        rsalog 1 index get                       % ai = rsalog[i]
-        exch 1 sub -1 1 {  % j
+        dup 1 sub -1 1 {  % j
             coeffs exch 2 copy get               % ... coeffs j coeffs[j]
-            3 index                              % ... ai
-            //datamatrix.rsprod exec             % p = coeffs[j] * ai
+            rslog exch get 3 index add           % ... log(coeffs[j]) + i
+            rsalog exch get                      % p = coeffs[j] * ai
             coeffs 2 index 1 sub get             % ... coeffs[j-1]
             xor put                              % coeffs[j] = p ^ coeffs[j-1]
         } for
         coeffs 0 2 copy get                      % ... coeffs 0 coeffs[0]
-        3 index                                  % ... ai
-        //datamatrix.rsprod exec put             % coeffs[0] = coeffs[0] * ai
-        pop  % ai
+        rslog exch get 3 index add               % ... log(coeffs[0]) + i
+        rsalog exch get put                      % coeffs[0] = coeffs[0] * ai
+        pop  % i
     } for
-    coeffs 0 coeffs length 1 sub getinterval
+    %
+    % Deliver the coefficients reversed and in the log domain, with -1
+    % denoting a zero coefficient, as rsecbinary requires
+    %
+    [ k 1 sub -1 0 {
+        coeffs exch get dup 0 ne { rslog exch get } { pop -1 } ifelse
+    } for ] readonly
 } bind def
 
 %
@@ -363,7 +362,7 @@ begin
 
 /datamatrix {
 
-    64 dict begin
+    129 dict begin
     {
 
     (input.processoptions) //datamatrix.before exec
@@ -378,6 +377,11 @@ begin
     /c40headerlength -1 def
     /raw false def
     /dmre false def
+    /iso144 false def
+    /readerinit false def
+    /sampos -1 def
+    /samtotal -1 def
+    /samid () def
     /strictspec false def
     /propspec false def
     /loosespec false def
@@ -388,7 +392,8 @@ begin
     /xmin -1.0 def
     /xmax -1.0 def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /global_encoder_defaults //render exec
 
     /barcode exch def
@@ -423,7 +428,7 @@ begin
     } if
 
     barcode length 15000 gt {
-        /bwipp.datamatrixinputTooLong (The input data is too long) //raiseerror exec
+        /bwipp.datamatrixInputTooLong (The input data is too long) //raiseerror exec
     } if
 
     version (unset) ne rows 0 ne columns 0 ne or and {
@@ -460,6 +465,28 @@ begin
 
     format (square) ne format (rectangle) ne and {
         /bwipp.datamatrixInvalidFormat (The format must be either square or rectangle) //raiseerror exec
+    } if
+
+    /structapp sampos -1 ne samtotal -1 ne or samid () ne or def
+    structapp {
+        raw {
+            /bwipp.datamatrixSAMraw (Structured Append is not available with raw codewords) //raiseerror exec
+        } if
+        sampos -1 eq samtotal -1 eq or samid () eq or {
+            /bwipp.datamatrixSAMincomplete (Structured Append requires sampos, samtotal and samid) //raiseerror exec
+        } if
+        samtotal 2 lt samtotal 16 gt or {
+            /bwipp.datamatrixBadSAMtotal (The samtotal must be from 2 to 16) //raiseerror exec
+        } if
+        sampos 1 lt sampos samtotal gt or {
+            /bwipp.datamatrixBadSAMpos (The sampos must be from 1 to samtotal) //raiseerror exec
+        } if
+        samid length 5 le dup { samid { dup 48 lt exch 57 gt or { pop false } if } forall } if
+        dup { pop samid cvi dup 1 ge exch 64516 le and } if
+        not {
+            /bwipp.datamatrixBadSAMid (The samid must be from 1 to 64516) //raiseerror exec
+        } if
+        /samfid samid cvi 1 sub def  % Two file identification codewords, each 1 to 254
     } if
 
     (input.validate) //datamatrix.after exec
@@ -529,6 +556,10 @@ begin
             /bwipp.datamatrixBadRawFormat (Raw codewords must be formatted as ^NNN) //raiseerror exec
         } if
         /cws cws 0 j getinterval def
+        readerinit {  % Reader programming precedes the raw codewords
+            /cws j 1 add array dup 0 Avals //datamatrix.prog get 0 get put dup 1 cws putinterval def
+            /j j 1 add def
+        } if
 
     } {
 
@@ -543,6 +574,7 @@ begin
             /eci true
             (FNC1) //datamatrix.fnc1
             (PROG) //datamatrix.prog
+            (FNC@) //datamatrix.fna
 %            (MAC5) //datamatrix.m05    Encoded automatically
 %            (MAC6) //datamatrix.m06    Encoded automatically
         >> def
@@ -550,9 +582,71 @@ begin
         /msglen msg length def
 
         %
-        % Macro 05/06 compression of [)>{RS}05/06{GS}...{RS}{EOT} structured data
+        % FNC1 in second position follows an AIM application indicator of one letter or two digits
         %
-        msglen 9 ge {
+        /fnc1second msglen 0 gt { msg 0 get //datamatrix.fna eq } { false } ifelse def
+        fnc1second {
+            /appindlen msg 1 get dup 48 ge exch 57 le and { 2 } { 1 } ifelse def
+            /msg [
+                msg 1 appindlen getinterval aload pop
+                //datamatrix.fnc1
+                msg appindlen 1 add msglen appindlen sub 1 sub getinterval aload pop
+            ] def
+        } if
+        parsefnc {  % Function characters only come from parsefnc
+            msg {
+                //datamatrix.fna eq {
+                    /bwipp.datamatrixFNC1secondNotFirst (FNC1 in second position must be declared at the start of the data) //raiseerror exec
+                } if
+            } forall
+        } if
+
+        %
+        % Reader programming is the first codeword, the position that FNC1 in first or second
+        % position would contend for
+        %
+        readerinit {
+            fnc1second msglen 0 gt { msg 0 get //datamatrix.fnc1 eq } { false } ifelse or {
+                /bwipp.datamatrixReaderinitFNC1 (Reader initialisation is not available with FNC1 in first or second position) //raiseerror exec
+            } if
+            /msg msglen 1 add array dup 0 //datamatrix.prog put dup 1 msg putinterval def
+            /msglen msg length def
+        } if
+
+        %
+        % ECIs are not available with FNC1 in second position, or in first position including after leading ECIs
+        %
+        fnc1second
+        msg {  % Skip leading ECIs
+            dup -1000000 gt {
+                //datamatrix.fnc1 eq or
+                exit
+            } if
+            pop
+        } forall
+        {
+            msg {
+                -1000000 le {
+                    /bwipp.datamatrixECIwithFNC1 (ECIs are not available with FNC1 in first or second position) //raiseerror exec
+                } if
+            } forall
+        } if
+
+        structapp {
+            fnc1second sampos 1 ne and {
+                /bwipp.datamatrixSAMfnc1second (FNC1 in second position is only available in the first symbol of a Structured Append sequence) //raiseerror exec
+            } if
+            msg {
+                //datamatrix.prog eq {
+                    /bwipp.datamatrixSAMprog (Structured Append is not available with reader programming) //raiseerror exec
+                } if
+            } forall
+        } if
+
+        %
+        % Macro 05/06 compression of [)>{RS}05/06{GS}...{RS}{EOT} structured data, which is not available with Structured Append
+        %
+        msglen 9 ge structapp not and {
             msg 0 7 getinterval aload pop
             29 eq exch pop exch 48 eq and exch  % [)>{RS}0*{GS}...
             30 eq and exch 62 eq and exch 41 eq and exch 91 eq and {
@@ -569,6 +663,11 @@ begin
             } if
         } if
         /msglen msg length def
+
+        % Absolute capacity is 144x144 numeric.
+        msglen 3116 gt {
+            /bwipp.datamatrixInputTooLong (The input data is too long) //raiseerror exec
+        } if
 
         (input.preprocess) //datamatrix.after exec
 
@@ -614,23 +713,25 @@ begin
         /XtermFirst {dup nextXterm exch get exch nextNonX exch get lt} def
 
         %
-        % TODO To avoid roundoff, consider increasing the scores by a scale factor of 12 to convert to integers
+        % Scores are in twelfths so that the halves, thirds and quarters of
+        % ISO/IEC 16022 Annex P accumulate exactly; the mode choice must not
+        % depend on the interpreter's real number precision
         %
         /lookup {
-            /ac 1.0 def /cc 2.0 def /tc 2.0 def /xc 2.0 def /ec 2.0 def /bc 2.25 def
-            mode //datamatrix.A eq {/ac 0.0 def /cc 1.0 def /tc 1.0 def /xc 1.0 def /ec 1.0 def /bc 1.25 def} if
-            mode //datamatrix.C eq {/cc 0.0 def} if
-            mode //datamatrix.T eq {/tc 0.0 def} if
-            mode //datamatrix.X eq {/xc 0.0 def} if
-            mode //datamatrix.E eq {/ec 0.0 def} if
-            mode //datamatrix.B eq {/bc 0.0 def} if
+            /ac 12 def /cc 24 def /tc 24 def /xc 24 def /ec 24 def /bc 27 def
+            mode //datamatrix.A eq {/ac 0 def /cc 12 def /tc 12 def /xc 12 def /ec 12 def /bc 15 def} if
+            mode //datamatrix.C eq {/cc 0 def} if
+            mode //datamatrix.T eq {/tc 0 def} if
+            mode //datamatrix.X eq {/xc 0 def} if
+            mode //datamatrix.E eq {/ec 0 def} if
+            mode //datamatrix.B eq {/bc 0 def} if
             1 {  % common exit
                 isECI i get {//datamatrix.A exit} if  % ECI only in ASCII
                 i c40headerlength lt {//datamatrix.C exit} if  % C40 only for c40headerlength characters
                 /isfnc1 msg i get //datamatrix.fnc1 eq def
                 /k 0 def {  % loop
                     i k add msglen eq {
-                        [/ac /cc /tc /xc /ec /bc] {dup load ceiling def} forall
+                        [/ac /cc /tc /xc /ec /bc] {dup load 11 add 12 idiv 12 mul def} forall
                         true [   cc tc xc ec bc] {ac exch le and} forall {//datamatrix.A exit} if
                         true [ac cc tc xc ec   ] {bc exch lt and} forall {isfnc1 {//datamatrix.A} {//datamatrix.B} ifelse exit} if
                         true [ac cc tc xc    bc] {ec exch lt and} forall {//datamatrix.E exit} if
@@ -639,20 +740,20 @@ begin
                         //datamatrix.C exit
                     } if
                     /char msg i k add get def
-                    /ac ac isD {1 2 div add} {isEA {ceiling 2 add} {ceiling 1 add} ifelse} ifelse def
-                    /cc cc isC {2 3 div add} {isEA { 8 3 div add } { 4 3 div add } ifelse} ifelse def
-                    /tc tc isT {2 3 div add} {isEA { 8 3 div add } { 4 3 div add } ifelse} ifelse def
-                    /xc xc isX {2 3 div add} {isEA {13 3 div add } {10 3 div add } ifelse} ifelse def
-                    /ec ec isE {3 4 div add} {isEA {17 4 div add } {13 4 div add } ifelse} ifelse def
-                    /bc bc isFN {4 add} {1 add} ifelse def
+                    /ac ac isD {6 add} {11 add 12 idiv 12 mul isEA {24 add} {12 add} ifelse} ifelse def
+                    /cc cc isC {8 add} {isEA {32 add} {16 add} ifelse} ifelse def
+                    /tc tc isT {8 add} {isEA {32 add} {16 add} ifelse} ifelse def
+                    /xc xc isX {8 add} {isEA {52 add} {40 add} ifelse} ifelse def
+                    /ec ec isE {9 add} {isEA {51 add} {39 add} ifelse} ifelse def
+                    /bc bc isFN {48 add} {12 add} ifelse def
                     k 4 ge {
-                        true [   cc tc xc ec bc] {ac 1 add exch le and} forall {//datamatrix.A exit} if
-                        bc 1 add ac le {isfnc1 {//datamatrix.A} {//datamatrix.B} ifelse exit} if
-                        true [   cc tc xc ec   ] {bc 1 add exch lt and} forall {isfnc1 {//datamatrix.A} {//datamatrix.B} ifelse exit} if
-                        true [ac cc tc xc    bc] {ec 1 add exch lt and} forall {//datamatrix.E exit} if
-                        true [ac cc    xc ec bc] {tc 1 add exch lt and} forall {//datamatrix.T exit} if
-                        true [ac cc tc    ec bc] {xc 1 add exch lt and} forall {//datamatrix.X exit} if
-                        true [ac    tc    ec bc] {cc 1 add exch lt and} forall {
+                        true [   cc tc xc ec bc] {ac 12 add exch le and} forall {//datamatrix.A exit} if
+                        bc 12 add ac le {isfnc1 {//datamatrix.A} {//datamatrix.B} ifelse exit} if
+                        true [   cc tc xc ec   ] {bc 12 add exch lt and} forall {isfnc1 {//datamatrix.A} {//datamatrix.B} ifelse exit} if
+                        true [ac cc tc xc    bc] {ec 12 add exch lt and} forall {//datamatrix.E exit} if
+                        true [ac cc    xc ec bc] {tc 12 add exch lt and} forall {//datamatrix.T exit} if
+                        true [ac cc tc    ec bc] {xc 12 add exch lt and} forall {//datamatrix.X exit} if
+                        true [ac    tc    ec bc] {cc 12 add exch lt and} forall {
                             cc xc lt {//datamatrix.C exit} if
                             cc xc eq {i k add 1 add XtermFirst {//datamatrix.X exit} {//datamatrix.C exit} ifelse} if
                         } if
@@ -924,7 +1025,10 @@ begin
         /encB {
             /p 0 def /bvals 1558 array def {
                 i msglen eq {exit} if
-                lookup mode ne {exit} if
+                % Consume at least one byte so that a look-ahead reversal
+                % cannot emit an empty field, whose length header would be
+                % misread as extending to the end of the symbol
+                p 0 ne { lookup mode ne {exit} if } if
                 p bvals length ge {
                     /bwipp.datamatrixTooMuchData (The input data exceeds the symbol capacity) //raiseerror exec
                 } if
@@ -956,9 +1060,39 @@ begin
         %
         /cws 1558 array def
         /mode //datamatrix.A def /i 0 def /j 0 def
+        structapp {  % Precedes any FNC1 and ECI
+            Avals //datamatrix.sapp get addtocws
+            [ sampos 1 sub 16 mul 17 add samtotal sub samfid 254 idiv 1 add samfid 254 mod 1 add ] addtocws
+        } if
+        % FNC1 in 2nd position must follow an AIM application indicator in ASCII
+        fnc1second {
+            appindlen 1 eq {
+                Avals msg 0 get get addtocws
+            } {
+                2 string dup 0 msg 0 get put dup 1 msg 1 get put Avals exch get addtocws
+            } ifelse
+            Avals //datamatrix.fnc1 get addtocws
+            /i appindlen 1 add def
+            % Compensate c40headerlength if any
+            c40headerlength 0 gt { /c40headerlength c40headerlength appindlen add 1 add def } if
+        } if
         % FNC1 in 1st position must be in ASCII to be GS1
         msg 0 get //datamatrix.fnc1 eq {
             Avals //datamatrix.fnc1 get addtocws
+            /i 1 def
+            % Compensate c40headerlength if any
+            c40headerlength 0 gt { /c40headerlength c40headerlength 1 add def } if
+        } if
+        % Reader Programming should be the first codeword, which is in ASCII
+        msg 0 get //datamatrix.prog eq {
+            Avals //datamatrix.prog get addtocws
+            /i 1 def
+            % Compensate c40headerlength if any
+            c40headerlength 0 gt { /c40headerlength c40headerlength 1 add def } if
+        } if
+        % Macro 05/06 is only recognised when its codeword is first
+        msg 0 get //datamatrix.m05 eq msg 0 get //datamatrix.m06 eq or {
+            Avals msg 0 get get addtocws
             /i 1 def
             % Compensate c40headerlength if any
             c40headerlength 0 gt { /c40headerlength c40headerlength 1 add def } if
@@ -1047,15 +1181,16 @@ begin
         } ifelse
         ecbs blk
         /lfsr ecpb array def
-        {cws exch rsbl mul blk add get} cwbsize coeffs ecpb lfsr //datamatrix.rsprod //rsecbinary exec
+        {cws exch rsbl mul blk add get} cwbsize coeffs lfsr rslog rsalog //rsecbinary exec
         lfsr
         put
     } for
 
     %
-    % Strange fixup for 144x144 symbols
+    % 144x144 symbols rotate the error correction blocks, as deployed readers expect,
+    % unless the ordering of ISO/IEC 16022 Table G1 is requested
     %
-    ncws 1558 eq {
+    ncws 1558 eq iso144 not and {
         /ecbs [
             ecbs 8 2 getinterval aload pop
             ecbs 0 8 getinterval aload pop
@@ -1183,6 +1318,15 @@ begin
 
     (matrix.layout) //datamatrix.after exec
 
+    %
+    % Report the choices in the form of the options that select them
+    %
+    /version
+    [ rows 3 string cvs (x) cols 3 string cvs ]
+    dup 0 exch {length add} forall string
+    exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
+    /report //render exec
+
     <<
     /ren /renmatrix
     /pixs pixs
@@ -1211,7 +1355,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/datamatrix dup load /uk.co.terryburton.bwipp defineresource pop
+/datamatrix dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 (setup.define) //datamatrix.after exec
 end
 /setpacking where {pop setpacking} if

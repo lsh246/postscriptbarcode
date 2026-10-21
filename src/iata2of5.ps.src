@@ -49,12 +49,13 @@ dup /code2of5 dup /uk.co.terryburton.bwipp findresource put
 begin
 /iata2of5 {
 
-    4 dict begin
+    6 dict begin
     {
 
     /dontdraw false def
 
-    null /apply //processoptions exec /options exch def
+    {null /apply //processoptions exec} stopped {pop stop} if
+    /options exch def
     /barcode exch def
 
     /_render
@@ -81,7 +82,7 @@ begin
 }
 [/barcode] {null def} forall
 bind def
-/iata2of5 dup load /uk.co.terryburton.bwipp defineresource pop
+/iata2of5 dup load executeonly /uk.co.terryburton.bwipp defineresource pop
 end
 /setpacking where {pop setpacking} if
 setglobal
