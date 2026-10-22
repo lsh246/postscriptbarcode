@@ -11,6 +11,7 @@ XXXX-XX-XX
 * The 2D and stacked encoders were enhanced to report their choices of version, error correction level, mask, columns, rows, format, layers and mode, and the composite encoders their choices of ccversion and cccolumns, in the report dictionary, as the values of the options that select them.
 * The Data Matrix encoder was enhanced with the iso144 option, which places the error correction codewords of 144x144 symbols in the order of the ISO/IEC standard.
 * The Data Matrix, Code 128, Code 16K, Codablock F, Code One, DotCode, Ultracode and PosiCode encoders were enhanced with the readerinit option, which marks the symbol for programming the reader, and the Data Matrix, Ultracode, PDF417 and MicroPDF417 encoders accept it with raw codewords.
+* The ISBN encoder was amended with legacy1013 and legacy1310 options that display both the ISBN-10 and ISBN-13 forms as two lines of text, and an isbntextprefix option to replace the "ISBN" text prefix, e.g. with "ISBN:".
 
 
 2026-10-25

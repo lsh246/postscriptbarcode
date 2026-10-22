@@ -32,6 +32,9 @@
 { (1-56581-231X7) (dontdraw) isbn } /bwipp.isbn10character12 isError
 { (1-56581-231-?) (dontdraw) isbn } /bwipp.isbn10character13 isError
 { (1-56581-231-0) (dontdraw) isbn } /bwipp.isbn10badCheckDigit isError
+{ (978-1-56581-231-4) (dontdraw legacy1013 legacy1310) isbn } /bwipp.isbnConflictingLegacyText isError
+{ (978-1-56581-231-0) (dontdraw legacy1013) isbn } /bwipp.isbn13badCheckDigit isError
+{ (1-56581-231-0) (dontdraw legacy1310) isbn } /bwipp.isbn10badCheckDigit isError
 
 % AST bounds: xdim below xmin fails
 { (978-1-56581-231-4 90000) (dontdraw strictspec xdim=0.200) isbn } /bwipp.renderXdimTooSmall isError
@@ -97,3 +100,62 @@
 { 10 dict begin /uk.co.terryburton.bwipp.report 1 dict def (978-1-56581-231) (dontdraw) isbn pop uk.co.terryburton.bwipp.report /checkdigit get end } (4) isEqual
 { 10 dict begin /uk.co.terryburton.bwipp.report 1 dict def (978-1-56581-231-4) (dontdraw) isbn pop uk.co.terryburton.bwipp.report /checkdigit known end } false isEqual
 { (1-56581-231-5) (dontdraw) isbn } [/bwipp.isbn10badCheckDigit (Incorrect ISBN-10 check digit provided: expected X, not 5)] isErrorInfo
+{ (978-1-56581-231-5) (dontdraw legacy1013) isbn } [/bwipp.isbn13badCheckDigit (Incorrect ISBN-13 check digit provided: expected 4, not 5)] isErrorInfo
+{ 10 dict begin /uk.co.terryburton.bwipp.report 1 dict def (978-1-56581-231) (dontdraw legacy1013) isbn pop uk.co.terryburton.bwipp.report /checkdigit get end } (4) isEqual
+
+%
+% Text prefix
+%
+
+/text2_tmpl {
+    3 1 roll { 0 0 isbn /opt get (text2) get }
+    dup 3 -1 roll 1 exch put
+    dup 3 -1 roll 0 exch put
+    exch isEqual
+} def
+
+(978-1-56581-231-4) (dontdraw includetext isbntextprefix=ISBN:) (ISBN: 978-1-56581-231-4) text2_tmpl
+(1-56581-231-X) (dontdraw includetext legacy isbntextprefix=ISBN:) (ISBN: 1-56581-231-X) text2_tmpl
+(978-1-56581-231-4) (dontdraw includetext isbntextprefix=) (978-1-56581-231-4) text2_tmpl
+
+%
+% Dual ISBN-10 and ISBN-13 text, as lines split by text2split
+%
+
+(978-1-56581-231-4) (dontdraw includetext legacy1013) (ISBN-10 1-56581-231-X|ISBN-13 978-1-56581-231-4) text2_tmpl
+(1-56581-231-X) (dontdraw includetext legacy1013) (ISBN-10 1-56581-231-X|ISBN-13 978-1-56581-231-4) text2_tmpl
+(978-1-56581-231) (dontdraw includetext legacy1310) (ISBN-13 978-1-56581-231-4|ISBN-10 1-56581-231-X) text2_tmpl
+(1-56581-231) (dontdraw includetext legacy1310 legacy) (ISBN-13 978-1-56581-231-4|ISBN-10 1-56581-231-X) text2_tmpl
+(979-10-90636-07-1) (dontdraw includetext legacy1013) (ISBN-10 10-90636-07-5|ISBN-13 979-10-90636-07-1) text2_tmpl
+(978-1-56581-231-4) (dontdraw includetext legacy1013 isbntextprefix=ISBN:) (ISBN-10: 1-56581-231-X|ISBN-13: 978-1-56581-231-4) text2_tmpl
+(978-1-56581-231-4) (dontdraw includetext legacy1310 isbntextsplit=/) (ISBN-13 978-1-56581-231-4/ISBN-10 1-56581-231-X) text2_tmpl
+(978-1-56581-231-4) (dontdraw includetext legacy1013 text2=CUSTOM) (CUSTOM) text2_tmpl
+
+% Default split character is supplied only for dual text
+{ (978-1-56581-231-4) (dontdraw includetext legacy1013) isbn /opt get (text2split) get } (|) isEqual
+{ (978-1-56581-231-4) (dontdraw includetext) isbn /opt get (text2split) known 1 array astore } [false] isEqual
+
+% Default line gap is supplied only for dual text, and is user overridable
+{ (978-1-56581-231-4) (dontdraw includetext legacy1013) isbn /opt get (text2linegaps) get 1 array astore } [4.0] isEqual
+{ (978-1-56581-231-4) (dontdraw includetext legacy1013 isbntextlinegaps=2) isbn /opt get (text2linegaps) get } (2) isEqual
+{ (978-1-56581-231-4) (dontdraw includetext) isbn /opt get (text2linegaps) known 1 array astore } [false] isEqual
+
+% Dual text does not alter the symbol
+{ (979-10-90636-07-1) (dontdraw legacy1013) isbn /sbs get } { (979-10-90636-07-1) (dontdraw) isbn /sbs get } exec isEqual
+
+% Smoke test: dual text renders without error
+{ 0 0 moveto (978-1-56581-231-4 90000) (includetext legacy1013 isbntextlinegaps=2) isbn true } true isEqual
+
+%
+% Leading "EAN" and strippable mark are composed from regular text groups
+%
+
+{ (978-1-56581-231-4) (dontdraw text3=EAN text3direction=upward text3xalign=offleft text3yalign=center) isbn /opt get dup (text3) get exch (text3direction) get 2 array astore } [(EAN) (upward)] isEqual
+{ (978-1-56581-231-4) (dontdraw text4=D text4font=Symbol text5=S) isbn /opt get dup (text4font) get exch (text5) get 2 array astore } [(Symbol) (S)] isEqual
+
+% Smoke test: leading "EAN" and strippable mark render without error
+{
+    0 0 moveto (978-1-56581-231-4 90000)
+    (includetext text3=EAN text3direction=upward text3xalign=offleft text3yalign=center text4=D text4font=Symbol text4size=20 text4xalign=offright text4yalign=center text5=S text5size=8 text5xalign=offright text5yalign=center text5xoffset=3.7 text5yoffset=-1.6)
+    isbn true
+} true isEqual

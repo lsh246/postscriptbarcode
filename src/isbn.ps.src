@@ -65,40 +65,23 @@ begin
     (isbntextgaps)        /text2gaps
 >> readonly def
 
-/isbn.stripean {  % stripxpos stripypos strippable font textsize
-    5 dict begin
-    /textsize exch def
-    /font exch def
-    /strippable exch def
-    /stripypos exch def
-    /stripxpos exch def
-    /trilength 22 def
-    /eantrixdiff 17 def
-    /eantriydiff 25 def
-    /triypos stripypos eantriydiff sub def
-    /eanxpos stripxpos 2 mul def
-    /trixpos eanxpos eantrixdiff sub def
-    /trilengthdivtwo trilength 2 div def
-    /difftriy 1.73 trilength mul 2 div def
-    trixpos triypos moveto
-    trixpos trilength add triypos lineto
-    trixpos trilengthdivtwo add triypos difftriy add lineto
-    trixpos triypos lineto
-    1 setlinewidth stroke
-    strippable {
-        font findfont textsize scalefont setfont
-        trixpos trilengthdivtwo add 3 sub triypos trilengthdivtwo add 7 sub moveto
-        (S) show
-    } if
-    font findfont textsize 6 add scalefont setfont
-    eanxpos stripypos moveto
-    90 rotate (EAN) show
-    end
+/isbn.concat {  % [ s1 s2 ... ] => s
+    0 1 index { length add } forall string
+    exch 0 exch { 3 copy putinterval length add } forall pop
+} bind def
+
+/isbn.label {  % prefixstem tag prefixtail body checkchar => label
+    1 string dup 0 4 -1 roll put
+    5 1 roll 4 1 roll
+    3 array astore //isbn.concat exec
+    dup () eq {()} {( )} ifelse
+    3 -1 roll (-) 5 -1 roll
+    5 array astore //isbn.concat exec
 } bind def
 
 /isbn {
 
-    41 dict begin
+    48 dict begin
     {
 
     /dontdraw false def
@@ -124,15 +107,9 @@ begin
     /xmax -1.0 def
     /hnom -1.0 def
     /modunit 1 def
-    /dualnumber false def
-    /isbn13above10 false def
-    /usecolons false def
-    /leadean false def
-    /eanxpos -10 def
-    /eanypos 45 def
-    /stripean (unset) def
-    /stripxpos 60 def
-    /stripypos 29 def
+    /legacy1013 false def
+    /legacy1310 false def
+    /isbntextprefix (ISBN) def
 
     {//isbn.aliases /apply //processoptions exec} stopped {pop stop} if
     /options exch def
@@ -234,9 +211,23 @@ begin
             } if
         } if
     } ifelse
+    legacy1013 legacy1310 and {
+        /bwipp.isbnConflictingLegacyText (legacy1013 and legacy1310 are mutually exclusive) //raiseerror exec
+    } if
+    /dual legacy1013 legacy1310 or def
 
-    /isbntxt barcode def
-    /short isbntxt length dup 11 eq exch 15 eq or def  % No check digit given
+    /short barcode length dup 11 eq exch 15 eq or def  % No check digit given
+
+    %
+    % Dual text tags the prefix with -10 or -13 ahead of any trailing colon
+    %
+    /prefixtail isbntextprefix length 0 gt {isbntextprefix dup length 1 sub get 58 eq} {false} ifelse {(:)} {()} ifelse def
+    /prefixstem isbntextprefix 0 isbntextprefix length prefixtail length sub getinterval def
+
+    %
+    % Dual text derives ISBN-10 from the body of an ISBN-13, regardless of its prefix
+    %
+    /isbntxt dual barcode length 15 ge and { barcode 4 11 getinterval } { barcode } ifelse def
 
     %
     % Read the digits from isbntxt and validate checksum for ISBN-10
@@ -268,18 +259,19 @@ begin
                 //raiseerror exec
             } if
         } if
+        dual {
+            /isbn10txt prefixstem (-10) prefixtail isbntxt 0 11 getinterval checksum //isbn.label exec def
+        } if
     } if
 
-    /isbntxt_orig isbntxt def
-
-    legacy not isbntxt length 15 ge or {
+    legacy not dual or isbntxt length 15 ge or {
 
         %
         % Convert ISBN-10 to ISBN-13
         %
         isbntxt length 13 le {
             /pad 15 string def
-            pad 0 (978-) putinterval
+            pad 0 barcode length 15 ge { barcode 0 4 getinterval } { (978-) } ifelse putinterval
             pad 4 isbntxt 0 11 getinterval putinterval
             /isbntxt pad def
         } if
@@ -304,10 +296,10 @@ begin
         } loop
         /checksum 10 checksum 10 mod sub 10 mod 48 add def
         /isbn isbn 0 12 getinterval def
-        isbntxt length 17 eq {
-            isbntxt 16 get checksum ne {
+        barcode length 17 eq {
+            barcode 16 get checksum ne {
                 /bwipp.isbn13badCheckDigit
-                [ (Incorrect ISBN-13 check digit provided: expected ) 1 string dup 0 checksum put (, not ) isbntxt 16 1 getinterval ]
+                [ (Incorrect ISBN-13 check digit provided: expected ) 1 string dup 0 checksum put (, not ) barcode 16 1 getinterval ]
                 dup 0 exch {length add} forall string
                 exch 0 exch { dup length 2 index add 3 index 4 2 roll putinterval } forall pop
                 //raiseerror exec
@@ -317,36 +309,20 @@ begin
     } if
 
     %
-    % Build ISBN-10 label for dualnumber display using isbn digit array
+    % Add the ISBN header to the isbntxt, joining the dual lines for text2split
     %
-    /isbn10label () def
-    dualnumber isbn 0 3 getinterval (978) eq and {
-        /isbn10chk 0 def
-        0 1 8 { /j exch def
-            /isbn10chk isbn10chk 10 j sub isbn j 3 add get 48 sub mul add def
-        } for
-        /isbn10chk 11 isbn10chk 11 mod sub 11 mod dup 10 eq {pop 40} if 48 add def
-        /isbn10prefix usecolons {(ISBN-10: )} {(ISBN-10 )} ifelse def
-        /isbn10start isbntxt_orig length 13 le {0} {4} ifelse def
-        /isbn10body isbntxt_orig isbn10start 11 getinterval def
-        /isbn10pad isbn10prefix length isbn10body length add 2 add string def
-        isbn10pad 0 isbn10prefix putinterval
-        isbn10pad isbn10prefix length isbn10body putinterval
-        isbn10pad isbn10pad length 2 sub 45 put
-        isbn10pad isbn10pad length 1 sub isbn10chk put
-        /isbn10label isbn10pad def
+    /isbntxt prefixstem dual {(-13)} {()} ifelse prefixtail
+        isbntxt 0 isbn length 12 eq {15} {11} ifelse getinterval checksum //isbn.label exec def
+    dual text2 (unset) eq and {
+        options (text2split) known not { options (text2split) (|) put } if
+        options (text2linegaps) known not { options (text2linegaps) 4.0 put } if
+        legacy1013 {
+            isbn10txt options (text2split) get isbntxt
+        } {
+            isbntxt options (text2split) get isbn10txt
+        } ifelse
+        3 array astore //isbn.concat exec /isbntxt exch def
     } if
-
-    %
-    % Add the ISBN header to the isbntxt
-    %
-    /isbnprefix dualnumber {usecolons {(ISBN-13: )} {(ISBN-13 )} ifelse} {usecolons {(ISBN: )} {(ISBN )} ifelse} ifelse def
-    /pad isbnprefix length isbn length 12 eq {15} {11} ifelse add 2 add string def
-    pad 0 isbnprefix putinterval
-    pad isbnprefix length isbntxt putinterval
-    pad pad length 2 sub 45 put
-    pad pad length 1 sub checksum put
-    /isbntxt pad def
 
     %
     % Convert ISBN digits to EAN-13
@@ -392,39 +368,7 @@ begin
     options (hnom) hnom dup -1 ne { mag mul } if put  % Magnified, since mag is not passed on
     options (modunit) modunit put
     includetext {
-        dualnumber isbn10label () ne and {
-            %
-            % Dual ISBN display: ISBN-13 in text2, ISBN-10 in text3
-            % isbn13above10 swaps them so ISBN-13 is above
-            %
-            isbn13above10 {
-                options (text2) text2 (unset) eq { isbn10label } { text2 } ifelse put
-                options (text3) isbntxt put
-            } {
-                options (text2) text2 (unset) eq { isbntxt } { text2 } ifelse put
-                options (text3) isbn10label put
-            } ifelse
-            options (text3size) text2size put
-            options (text3yoffset) text2yoffset null eq { 13 } { text2yoffset 10 add } ifelse put
-            text2font (unset) ne { options (text3font) text2font put } if
-            text2xalign (unset) eq {
-                options (text3xoffset) text2xoffset null eq { -12.0 } { text2xoffset } ifelse put
-            } {
-                options (text3xalign) text2xalign put
-                text2xoffset null ne { options (text3xoffset) text2xoffset put } if
-            } ifelse
-
-            % Apply text2 properties to text3 as well
-            options (text2color) known { options (text3color) options (text2color) get put } if
-            options (text2direction) known { options (text3direction) options (text2direction) get put } if
-            options (text2subspace) known { options (text3subspace) options (text2subspace) get put } if
-            options (text2split) known { options (text3split) options (text2split) get put } if
-            options (text2linegaps) known { options (text3linegaps) options (text2linegaps) get put } if
-            options (text2gaps) known { options (text3gaps) options (text2gaps) get put } if
-            options (text2yalign) known { options (text3yalign) options (text2yalign) get put } if
-        } {
-            options (text2) text2 (unset) eq { isbntxt } { text2 } ifelse put
-        } ifelse
+        options (text2) text2 (unset) eq { isbntxt } { text2 } ifelse put
         text2font (unset) ne { options (text2font) text2font put } if
         options (text2size) text2size put
         text2xalign (unset) eq {  % Default xoffset is anchored to default left alignment
@@ -445,24 +389,6 @@ begin
     args
 
     _render //renlinear if
-
-    leadean dontdraw not and {
-        gsave
-        currentpoint translate
-        options (isbntextfont) known { options (isbntextfont) get } { /Courier } ifelse
-        findfont 9 scalefont setfont
-        eanxpos eanypos moveto -90 rotate (EAN) show
-        grestore
-    } if
-
-    stripean (unset) ne dontdraw not and {
-        gsave
-        currentpoint translate
-        stripxpos stripypos stripean (strippable) eq
-        options (isbntextfont) known { options (isbntextfont) get } { /Courier } ifelse
-        9 //isbn.stripean exec
-        grestore
-    } if
 
     } stopped {end stop} if
     end
